@@ -11,6 +11,7 @@ import type { SiteConfig } from "@/lib/siteConfig";
 const NAV_LINKS = [
   { href: "/", label: "Ringkasan" },
   { href: "/weather", label: "Cuaca" },
+  { href: "/power", label: "Daya" },
   { href: "/lightning", label: "Petir" },
   { href: "/health", label: "Kesehatan" },
   { href: "/quality", label: "Kualitas" },

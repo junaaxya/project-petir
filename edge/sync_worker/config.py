@@ -15,6 +15,7 @@ class Config:
     backoff_base_s: float
     backoff_cap_s: float
     strict_first_sync: bool = False
+    power_sync_enabled: bool = False
 
     @property
     def sync_batch_url(self) -> str:
@@ -52,4 +53,5 @@ def load_config(env: dict[str, str] | None = None) -> Config:
         backoff_base_s=float(env.get("BACKOFF_BASE_S", "2")),
         backoff_cap_s=float(env.get("BACKOFF_CAP_S", "30")),
         strict_first_sync=_boolean("STRICT_FIRST_SYNC", env),
+        power_sync_enabled=_boolean("POWER_SYNC_ENABLED", env),
     )

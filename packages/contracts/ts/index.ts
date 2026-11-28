@@ -2,7 +2,7 @@
 // Mirrors ../schema/*.json. Consumed by the Next.js dashboard (web/) for both
 // the ingest envelope shape and the read-path API response types.
 
-export const CONTRACT_VERSION = "2.2.0";
+export const CONTRACT_VERSION = "2.3.0";
 
 export type TableName =
   | "weather_samples"
@@ -10,7 +10,9 @@ export type TableName =
   | "lightning_events"
   | "lightning_minute_summary"
   | "weather_quality_events"
-  | "system_events";
+  | "system_events"
+  | "power_samples"
+  | "power_minute_summary";
 
 export type CursorStrategy = "append" | "summary";
 export type WeatherStatus = "ok" | "warn" | "degraded" | "invalid" | "no_data";
@@ -22,6 +24,8 @@ export type IngestStatus = "accepted" | "partial" | "rejected";
 export type NodeStatus = "fresh" | "stale" | "offline" | "no_data";
 export type StreamKind = "cadence" | "event";
 export type StreamStatus = NodeStatus | "idle" | "unknown";
+export type PowerSensorHealth = "ok" | "not_ready" | "overflow" | "error" | "unavailable";
+export type CalibrationStatus = "nominal_unvalidated" | "multimeter_validated" | "invalid" | "unknown";
 export type WanFailoverPrimaryBadge = "ethernet-primary" | "wifi-fallback" | "unknown";
 export type WanFailoverUplinkKind = "ethernet" | "wifi" | "unknown";
 
@@ -158,6 +162,56 @@ export interface WeatherSampleRow {
   raw_json?: Record<string, unknown> | string | null;
   ingest_run_id?: number | null;
   created_at_utc: string;
+}
+
+export interface PowerSampleRow {
+  edge_id: number;
+  ts_pi_utc: string;
+  source?: string | null;
+  device?: string | null;
+  sensor?: string | null;
+  bus_voltage_v?: number | null;
+  shunt_voltage_mv?: number | null;
+  current_a?: number | null;
+  power_w?: number | null;
+  energy_wh?: number | null;
+  conversion_ready: boolean;
+  overflow: boolean;
+  sensor_health: PowerSensorHealth;
+  calibration_status: CalibrationStatus;
+  raw_json?: Record<string, unknown> | string | null;
+  ingest_run_id?: number | null;
+  created_at_utc: string;
+}
+
+export interface PowerMinuteSummaryRow {
+  change_seq: number;
+  minute_utc: string;
+  source: string;
+  device: string;
+  sample_count?: number | null;
+  ready_count?: number | null;
+  overflow_count?: number | null;
+  invalid_count?: number | null;
+  bus_voltage_avg_v?: number | null;
+  bus_voltage_min_v?: number | null;
+  bus_voltage_max_v?: number | null;
+  shunt_voltage_avg_mv?: number | null;
+  shunt_voltage_min_mv?: number | null;
+  shunt_voltage_max_mv?: number | null;
+  current_avg_a?: number | null;
+  current_min_a?: number | null;
+  current_max_a?: number | null;
+  power_avg_w?: number | null;
+  power_min_w?: number | null;
+  power_max_w?: number | null;
+  energy_wh_last?: number | null;
+  conversion_ready: boolean;
+  overflow: boolean;
+  sensor_health: PowerSensorHealth;
+  calibration_status: CalibrationStatus;
+  last_sample_ts_utc?: string | null;
+  updated_at_utc: string;
 }
 
 export interface WeatherMinuteSummaryRow {
@@ -326,6 +380,91 @@ export interface LightningEventsExportResponse {
   node_id: string | null;
   items: LightningEventItem[];
   meta: { count: number; scope: "all_filtered" };
+}
+
+export type PowerAvailability = "available" | "unavailable" | "not_ready" | "stale" | "overflow";
+
+export interface PowerLatestReading {
+  timestamp_utc: string;
+  bus_voltage_v: number | null;
+  shunt_voltage_mv: number | null;
+  current_a: number | null;
+  power_w: number | null;
+  energy_wh: number | null;
+  conversion_ready: boolean;
+  overflow: boolean;
+  sensor_health: PowerSensorHealth;
+  calibration_status: CalibrationStatus;
+}
+
+export interface PowerLatestResponse {
+  node_id: string | null;
+  availability: PowerAvailability;
+  sample: PowerLatestReading | null;
+  freshness: {
+    last_update_utc: string | null;
+    age_seconds: number | null;
+    stale_after_seconds: number;
+  };
+}
+
+export interface PowerHistoryPoint {
+  bucket: string;
+  minute_count: number;
+  sample_count: number;
+  ready_count: number;
+  overflow_count: number;
+  invalid_count: number;
+  bus_voltage_avg_v: number | null;
+  bus_voltage_min_v: number | null;
+  bus_voltage_max_v: number | null;
+  shunt_voltage_avg_mv: number | null;
+  shunt_voltage_min_mv: number | null;
+  shunt_voltage_max_mv: number | null;
+  current_avg_a: number | null;
+  current_min_a: number | null;
+  current_max_a: number | null;
+  power_avg_w: number | null;
+  power_min_w: number | null;
+  power_max_w: number | null;
+  energy_wh_last: number | null;
+  conversion_ready: boolean;
+  overflow: boolean;
+  sensor_health: PowerSensorHealth | null;
+  calibration_status: CalibrationStatus | null;
+  availability: PowerAvailability;
+  last_sample_ts_utc: string | null;
+  updated_at_utc: string | null;
+}
+
+export interface PowerHistoryResponse {
+  node_id: string | null;
+  interval: "1m" | "5m" | "15m" | "1h";
+  from_utc: string;
+  to_utc: string;
+  series: PowerHistoryPoint[];
+  meta: { count: number; downsampled: boolean };
+}
+
+export interface PowerMetricSummary {
+  min: number | null;
+  max: number | null;
+  avg: number | null;
+}
+
+export interface PowerSummaryResponse {
+  node_id: string | null;
+  from_utc: string;
+  to_utc: string;
+  valid_minutes: number;
+  total_minutes: number;
+  metrics: {
+    bus_voltage_v: PowerMetricSummary;
+    shunt_voltage_mv: PowerMetricSummary;
+    current_a: PowerMetricSummary;
+    power_w: PowerMetricSummary;
+  };
+  energy_wh: { first: number | null; last: number | null; consumed: number | null };
 }
 
 export { QUERY_CONTRACT_EXAMPLES } from "./query.examples";

@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     export_statement_timeout_ms: int = 5_000
     query_max_page_rows: int = 10_000
     history_max_buckets: int = 10_000
+    power_stale_after_seconds: int = 120
+    power_export_max_rows: int = 10_000
     weather_raw_estimated_rows_per_minute: int = 12
     weather_raw_max_estimated_rows: int = 150_000
     quality_max_estimated_minute_rows: int = 600_000

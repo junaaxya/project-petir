@@ -40,6 +40,10 @@ def read_rows(
 ) -> list[dict[str, Any]]:
     conn.row_factory = sqlite3.Row
     cols = _table_columns(conn, cfg.source_table)
+    # New telemetry tables are optional until their edge migration and collector
+    # are enabled. A 2.3 worker must remain safe against a 2.2 SQLite database.
+    if not cols:
+        return []
     if cfg.strategy is CursorStrategy.append:
         order_col = "id"
         select_cols = sorted(cols)

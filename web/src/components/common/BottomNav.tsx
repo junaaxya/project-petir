@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const NAV_LINKS = [
   { href: "/", label: "Ringkasan", icon: "⊞" },
   { href: "/weather", label: "Cuaca", icon: "🌤" },
+  { href: "/power", label: "Daya", icon: "W" },
   { href: "/lightning", label: "Petir", icon: "⚡" },
   { href: "/health", label: "Kesehatan", icon: "♥" },
   { href: "/quality", label: "Kualitas", icon: "◈" },

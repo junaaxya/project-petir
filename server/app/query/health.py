@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.db import get_session
 from app.models.lightning import LightningMinuteSummary
 from app.models.ops import SystemEvent
+from app.models.power import PowerMinuteSummary
 from app.models.registry import EdgeNode
 from app.models.weather import WeatherMinuteSummary
 from app.query.auth import verify_dashboard_user, verify_operator_user
@@ -55,6 +56,12 @@ _STREAMS = [
         LightningMinuteSummary,
         LightningMinuteSummary.minute_utc,
         STREAM_FRESHNESS_POLICIES["lightning_minute_summary"],
+    ),
+    (
+        "power_minute_summary",
+        PowerMinuteSummary,
+        PowerMinuteSummary.minute_utc,
+        STREAM_FRESHNESS_POLICIES["power_minute_summary"],
     ),
     (
         "system_events",
@@ -301,6 +308,7 @@ def _public_health(
     public_names = {
         "weather_minute_summary": "weather",
         "lightning_minute_summary": "lightning",
+        "power_minute_summary": "power",
     }
     freshness = [
         PublicStreamFreshness(
@@ -320,7 +328,11 @@ def _public_health(
     if last_seen:
         timestamps.append(last_seen)
     updated_at = max(timestamps).isoformat() if timestamps else None
-    statuses = {item.status for item in freshness}
+    statuses = {
+        item.status
+        for item in freshness
+        if item.stream != "power" or item.updated_at_utc is not None
+    }
     if updated_at is None:
         availability = "unavailable"
     elif node_status == "offline" or statuses <= {"no_data", "unknown"}:

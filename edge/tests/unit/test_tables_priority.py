@@ -20,10 +20,10 @@ def test_weather_samples_is_lowest_priority():
 
 
 def test_summary_tables_use_change_seq():
-    for name in ("weather_minute_summary", "lightning_minute_summary"):
+    for name in ("weather_minute_summary", "lightning_minute_summary", "power_minute_summary"):
         assert BY_NAME[name].cursor_field == "change_seq"
 
 
 def test_event_tables_use_edge_id():
-    for name in ("system_events", "lightning_events", "weather_quality_events", "weather_samples"):
+    for name in ("system_events", "lightning_events", "weather_quality_events", "weather_samples", "power_samples"):
         assert BY_NAME[name].cursor_field == "edge_id"

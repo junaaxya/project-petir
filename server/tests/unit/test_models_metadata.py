@@ -4,6 +4,7 @@ from app.models import Base
 
 APPEND_TABLES = (
     "weather_samples",
+    "power_samples",
     "lightning_events",
     "weather_quality_events",
     "system_events",
@@ -11,6 +12,7 @@ APPEND_TABLES = (
 SUMMARY_TABLES = (
     "weather_minute_summary",
     "lightning_minute_summary",
+    "power_minute_summary",
 )
 DATA_TABLES = APPEND_TABLES + SUMMARY_TABLES
 ALL_TABLES = (

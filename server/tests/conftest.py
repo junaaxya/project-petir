@@ -89,7 +89,10 @@ def client(engine, seeded_node):
     from app.db import get_session
     from app.ingest.auth import _ingest_limiter, _invalid_bearer_limiter
     from app.main import create_app
+    from app.settings import settings
 
+    _ingest_limiter._max = settings.rate_limit_per_node
+    _ingest_limiter._window = settings.rate_limit_window_seconds
     _ingest_limiter._buckets.clear()
     _invalid_bearer_limiter.clear()
 

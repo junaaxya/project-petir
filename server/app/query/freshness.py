@@ -23,6 +23,7 @@ class StreamFreshnessPolicy:
 
 STREAM_FRESHNESS_POLICIES: dict[str, StreamFreshnessPolicy] = {
     "weather_minute_summary": StreamFreshnessPolicy(kind="cadence", interval_s=60),
+    "power_minute_summary": StreamFreshnessPolicy(kind="cadence", interval_s=60),
     "lightning_minute_summary": StreamFreshnessPolicy(kind="event"),
     "system_events": StreamFreshnessPolicy(kind="event"),
 }

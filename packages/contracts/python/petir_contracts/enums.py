@@ -16,6 +16,23 @@ class TableName(str, Enum):
     lightning_minute_summary = "lightning_minute_summary"
     weather_quality_events = "weather_quality_events"
     system_events = "system_events"
+    power_samples = "power_samples"
+    power_minute_summary = "power_minute_summary"
+
+
+class PowerSensorHealth(str, Enum):
+    ok = "ok"
+    not_ready = "not_ready"
+    overflow = "overflow"
+    error = "error"
+    unavailable = "unavailable"
+
+
+class CalibrationStatus(str, Enum):
+    nominal_unvalidated = "nominal_unvalidated"
+    multimeter_validated = "multimeter_validated"
+    invalid = "invalid"
+    unknown = "unknown"
 
 
 class CursorStrategy(str, Enum):
@@ -79,4 +96,6 @@ TABLE_STRATEGY: dict[TableName, CursorStrategy] = {
     TableName.weather_quality_events: CursorStrategy.append,
     TableName.lightning_events: CursorStrategy.append,
     TableName.weather_samples: CursorStrategy.append,
+    TableName.power_samples: CursorStrategy.append,
+    TableName.power_minute_summary: CursorStrategy.summary,
 }

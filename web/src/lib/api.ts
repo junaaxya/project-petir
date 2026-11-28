@@ -12,6 +12,9 @@ import type {
   LightningStatus,
   LightningEventType,
   PaginationMeta as ContractPaginationMeta,
+  PowerHistoryResponse,
+  PowerLatestResponse,
+  PowerSummaryResponse,
   QualityStatus,
   SystemLevel,
 } from "@contracts";
@@ -117,6 +120,37 @@ export function getHealthLatest(node?: string): Promise<HealthLatestResponse> {
 export function getHealthDiagnostics(node?: string): Promise<import("./types").HealthDiagnosticsResponse> {
   const q = node ? `?node=${encodeURIComponent(node)}` : "";
   return apiFetch<import("./types").HealthDiagnosticsResponse>(`/api/health/diagnostics${q}`);
+}
+
+export interface PowerHistoryParams {
+  from: string;
+  to: string;
+  interval: "1m" | "5m" | "15m" | "1h";
+  node?: string;
+}
+
+function powerRangeQuery(params: Omit<PowerHistoryParams, "interval"> & { interval?: PowerHistoryParams["interval"] }) {
+  const query = new URLSearchParams({ from: params.from, to: params.to });
+  if (params.interval) query.set("interval", params.interval);
+  if (params.node) query.set("node", params.node);
+  return query.toString();
+}
+
+export function getPowerLatest(node?: string): Promise<PowerLatestResponse> {
+  const q = node ? `?node=${encodeURIComponent(node)}` : "";
+  return apiFetch<PowerLatestResponse>(`/api/power/latest${q}`);
+}
+
+export function getPowerHistory(params: PowerHistoryParams): Promise<PowerHistoryResponse> {
+  return apiFetch<PowerHistoryResponse>(`/api/power/history?${powerRangeQuery(params)}`);
+}
+
+export function getPowerSummary(params: Omit<PowerHistoryParams, "interval">): Promise<PowerSummaryResponse> {
+  return apiFetch<PowerSummaryResponse>(`/api/power/summary?${powerRangeQuery(params)}`);
+}
+
+export function getPowerExportUrl(params: PowerHistoryParams): string {
+  return `${BASE}/api/power/export?${powerRangeQuery(params)}`;
 }
 
 export interface LightningLatestMinute {

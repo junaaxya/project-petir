@@ -17,7 +17,7 @@ from sync_worker.client import (
     SyncClient,
 )
 from sync_worker.config import Config, load_config
-from sync_worker.tables import PRIORITY_ORDER, TableConfig
+from sync_worker.tables import TableConfig, enabled_tables
 
 EXIT_OK = 0
 EXIT_PARTIAL = 1
@@ -110,7 +110,7 @@ def run_once(config: Config, client: SyncClient, conn: sqlite3.Connection) -> in
     error_detail: str | None = None
     sequence = 0
 
-    for cfg in PRIORITY_ORDER:
+    for cfg in enabled_tables(config.power_sync_enabled):
         cursor_value = cursors.read_cursor(conn, cfg.name, cfg.strategy)
         rows = readers.read_rows(conn, cfg, cursor_value)
         if not rows:

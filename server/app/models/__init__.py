@@ -5,6 +5,7 @@ from app.models.ai import AiHookResult, RetentionPolicy
 from app.models.forecast import ForecastResult
 from app.models.lightning import LightningEvent, LightningMinuteSummary
 from app.models.ops import SystemEvent, WeatherQualityEvent
+from app.models.power import PowerMinuteSummary, PowerSample
 from app.models.registry import EdgeNode, SyncCursor, SyncRun
 from app.models.siren import SirenAuditRequest, SirenAuditStatusUpdate
 from app.models.weather import WeatherMinuteSummary, WeatherSample
@@ -16,6 +17,8 @@ __all__ = [
     "SyncCursor",
     "WeatherSample",
     "WeatherMinuteSummary",
+    "PowerSample",
+    "PowerMinuteSummary",
     "LightningEvent",
     "LightningMinuteSummary",
     "WeatherQualityEvent",
