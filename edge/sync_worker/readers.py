@@ -22,7 +22,8 @@ def _row_to_dict(
     for col in columns:
         out[col] = raw[col]
     if cfg.strategy is CursorStrategy.append:
-        out["edge_id"] = raw["id"]
+        source_cursor_col = "edge_id" if "edge_id" in raw.keys() else "id"
+        out["edge_id"] = raw[source_cursor_col]
         out.pop("id", None)
     else:
         out["change_seq"] = raw["change_seq"]
@@ -45,7 +46,7 @@ def read_rows(
     if not cols:
         return []
     if cfg.strategy is CursorStrategy.append:
-        order_col = "id"
+        order_col = "edge_id" if "edge_id" in cols else "id"
         select_cols = sorted(cols)
     else:
         order_col = "change_seq"
