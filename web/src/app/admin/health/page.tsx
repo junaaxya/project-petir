@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/common/PageHeader";
 import { Suspense, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useHealth, useHealthDiagnostics } from "@/hooks/useHealth";
@@ -43,7 +44,7 @@ function HealthPageContent() {
   const searchParams = useSearchParams();
 
   const node = searchParams.get("node") || DEFAULT_NODE_ID;
-  const operatorMode = searchParams.get("operator") === "1";
+  const operatorMode = true;
   const rangePreset = parseHistoryRangePreset(searchParams.get("range"));
   const statusPage = parsePositiveInt(searchParams.get("status_page"), 1);
   const technicalPage = parsePositiveInt(searchParams.get("technical_page"), 1);
@@ -127,18 +128,18 @@ function HealthPageContent() {
   const health = healthQuery.data;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <h1 className="text-lg font-semibold text-[var(--color-text)]">Kesehatan</h1>
-        {operatorMode ? (
-          <NodeSelect
-            value={node}
-            onChange={(value) =>
-              setQuery({ node: value || null, status_page: "1", technical_page: "1", activity_page: "1" })
-            }
-          />
-        ) : null}
-      </div>
+    <div className="flex flex-col gap-6 sm:gap-8">
+      <PageHeader
+        eyebrow="Panel admin"
+        title="Kesehatan Sistem"
+        description="Kesegaran data, failover jaringan, proses ingest, dan log sistem stasiun."
+        actions={<NodeSelect
+          value={node}
+          onChange={(value) =>
+            setQuery({ node: value || null, status_page: "1", technical_page: "1", activity_page: "1" })
+          }
+        />}
+      />
 
       {operatorMode ? (
         <HistoryFilterBar
@@ -213,21 +214,6 @@ function HealthPageContent() {
         </>
       )}
 
-      <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-sm font-semibold text-[var(--color-text)]">Panel operator terlindungi</h2>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Diagnostik jaringan, proses ingest, dan log internal hanya dimuat saat panel ini dibuka.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setQuery({ operator: operatorMode ? null : "1" })}
-          className="rounded-md border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text)] hover:bg-[var(--color-surface-muted)]"
-        >
-          {operatorMode ? "Sembunyikan panel operator" : "Buka panel operator"}
-        </button>
-      </Card>
 
       {operatorMode ? (
         <>

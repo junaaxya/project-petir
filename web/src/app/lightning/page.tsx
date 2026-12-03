@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/common/PageHeader";
 import { Suspense, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useHealth } from "@/hooks/useHealth";
@@ -29,7 +30,7 @@ import {
 import { isRealtimeUnavailable, realtimeSnapshotDetail } from "@/lib/realtime";
 import { lightningStatusLabel, nodeStatusLabel } from "@/lib/uiLabels";
 import { exportLightningEvents } from "@/lib/api";
-import { DEFAULT_NODE_ID } from "@/lib/station";
+import { DEFAULT_NODE_ID, nodeLabel } from "@/lib/station";
 
 function LightningPageContent() {
   const router = useRouter();
@@ -109,11 +110,13 @@ function LightningPageContent() {
 
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <h1 className="text-lg font-semibold text-[var(--color-text)]">Petir</h1>
-        <NodeSelect value={node} onChange={(value) => setQuery({ node: value || null, page: "1" })} />
-      </div>
+    <div className="flex flex-col gap-6 sm:gap-8">
+      <PageHeader
+        eyebrow="Petir"
+        title="Aktivitas Petir"
+        description="Status sensor petir, ringkasan aktivitas, dan rekaman kejadian pada rentang waktu terpilih."
+        actions={<NodeSelect value={node} onChange={(value) => setQuery({ node: value || null, page: "1" })} />}
+      />
 
       <HistoryFilterBar
         preset={rangePreset}
@@ -160,15 +163,16 @@ function LightningPageContent() {
           )}
         </div>
         {latest?.minute && (
-          <div className="flex flex-col gap-0.5 text-right">
+          <div className="flex flex-col gap-0.5 sm:text-right">
             <span className="text-xs text-[var(--color-text-muted)]">
-              {latest.node_id ? `Lokasi sensor: ${latest.node_id}` : ""}
+              {latest.node_id ? `Lokasi sensor: ${nodeLabel(latest.node_id)}` : ""}
             </span>
             <span className="text-xs text-[var(--color-text-muted)]">
               {realtimeUnavailable
                 ? (snapshotDetail ?? "Data terakhir tersedia")
                 : latest.minute.minute_utc
-                  ? `Diperbarui: ${new Date(latest.minute.minute_utc).toLocaleString([], { hour: "2-digit", minute: "2-digit" })}`
+                  ? `Diperbarui: ${new Date(latest.minute.minute_utc).toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" })}`
                   : ""}
             </span>
           </div>

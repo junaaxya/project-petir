@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useCallback, useMemo } from "react";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/common/Card";
 import { HistoryFilterBar } from "@/components/common/HistoryFilterBar";
@@ -13,6 +14,8 @@ import { usePowerHistory, usePowerSummary } from "@/hooks/usePowerHistory";
 import { getPowerExportUrl, type PowerHistoryParams } from "@/lib/api";
 import { dateRangeToApiRange, normalizeDateRange, parseHistoryRangePreset, presetToDateRange, type HistoryRangePreset } from "@/lib/historyFilters";
 import type { PowerAvailability, PowerMetricSummary } from "@contracts";
+
+const TABLE_PAGE = 30;
 
 type Interval = PowerHistoryParams["interval"];
 
@@ -31,13 +34,6 @@ function number(value: number | null | undefined, digits: number, unit: string) 
 function timestamp(value: string | null | undefined) {
   if (!value) return "—";
   return new Date(value).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "medium" });
-}
-
-function calibrationCopy(status: string | null | undefined) {
-  if (status === "multimeter_validated") return { title: "Kalibrasi tervalidasi", detail: "Validasi multimeter tercatat." };
-  if (status === "nominal_unvalidated") return { title: "Kalibrasi nominal", detail: "Belum divalidasi dengan multimeter." };
-  if (status === "invalid") return { title: "Kalibrasi tidak valid", detail: "Nilai pengukuran tidak boleh dianggap valid." };
-  return { title: "Status kalibrasi belum diketahui", detail: "Belum ada status kalibrasi yang dapat diverifikasi." };
 }
 
 function MetricCard({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -74,14 +70,15 @@ function PowerPageContent() {
   const state = latest.data?.availability;
   const status = state ? STATUS[state] : null;
   const reading = latest.data?.sample;
-  const points = history.data?.series ?? [];
-  const calibration = calibrationCopy(reading?.calibration_status);
+  const points = useMemo(() => history.data?.series ?? [], [history.data]);
+  const [rowLimit, setRowLimit] = useState(TABLE_PAGE);
+  const visibleRows = useMemo(() => [...points].reverse().slice(0, rowLimit), [points, rowLimit]);
 
-  return <div className="flex flex-col gap-5">
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-lg font-semibold text-[var(--color-text)]">Pemantauan Daya</h1><p className="mt-1 text-sm text-[var(--color-text-muted)]">Telemetry SEN0291 untuk tegangan, arus, daya, dan energi.</p></div><NodeSelect value={node} onChange={(value) => setQuery({ node: value || null })} /></div>
+  return <div className="flex flex-col gap-6 sm:gap-8">
+    <PageHeader eyebrow="Panel admin" title="Pemantauan Daya" description="Telemetry SEN0291 untuk tegangan, arus, daya, dan energi." actions={<NodeSelect value={node} onChange={(value) => setQuery({ node: value || null })} />} />
 
     {latest.isError ? <QueryErrorState error={latest.error} onRetry={() => latest.refetch()} label="Status daya" /> : latest.isLoading ? <Card><p className="text-sm text-[var(--color-text-muted)]">Memuat status sensor…</p></Card> : <Card>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><div className="flex items-center gap-2"><h2 className="font-semibold text-[var(--color-text)]">Status Sensor</h2>{status ? <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.className}`}>{status.label}</span> : null}</div><p className="mt-2 text-sm text-[var(--color-text-muted)]">Pembaruan terakhir: {timestamp(latest.data?.freshness.last_update_utc)}</p>{state === "stale" ? <p className="mt-1 text-xs text-amber-400">Nilai di bawah adalah data terakhir dan tidak boleh dianggap realtime.</p> : null}</div><div className="rounded-lg border border-amber-800/60 bg-amber-950/30 p-3 text-xs text-amber-200"><p className="font-semibold">{calibration.title}</p><p className="mt-1">{calibration.detail}</p></div></div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><div className="flex items-center gap-2"><h2 className="font-semibold text-[var(--color-text)]">Status Sensor</h2>{status ? <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.className}`}>{status.label}</span> : null}</div><p className="mt-2 text-sm text-[var(--color-text-muted)]">Pembaruan terakhir: {timestamp(latest.data?.freshness.last_update_utc)}</p>{state === "stale" ? <p className="mt-1 text-xs text-amber-400">Nilai di bawah adalah data terakhir dan tidak boleh dianggap realtime.</p> : null}</div></div>
       <p className="mt-3 border-t border-[var(--color-border)] pt-3 text-xs text-[var(--color-text-muted)]">Konfigurasi sementara masih menggunakan adaptor AC; pembacaan ini belum mewakili seluruh konsumsi Raspberry Pi.</p>
     </Card>}
 
@@ -103,7 +100,7 @@ function PowerPageContent() {
 
     <section><h2 className="mb-3 text-base font-semibold text-[var(--color-text)]">Grafik Historis</h2><div className="grid gap-4 lg:grid-cols-2"><PowerMetricChart title="Tegangan" unit="V" color="#38bdf8" points={points} value={(p) => p.bus_voltage_avg_v} loading={history.isLoading} /><PowerMetricChart title="Arus" unit="A" color="#a78bfa" points={points} value={(p) => p.current_avg_a} loading={history.isLoading} /><PowerMetricChart title="Daya" unit="W" color="#f59e0b" points={points} value={(p) => p.power_avg_w} loading={history.isLoading} /><PowerMetricChart title="Energi" unit="Wh" color="#22c55e" points={points} value={(p) => p.energy_wh_last} loading={history.isLoading} /></div></section>
 
-    <section><h2 className="mb-3 text-base font-semibold text-[var(--color-text)]">Data Sensor</h2><Card className="overflow-x-auto p-0"><table className="min-w-full text-left text-xs"><caption className="sr-only">Riwayat pengukuran daya SEN0291 dalam waktu WIB</caption><thead className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]"><tr><th scope="col" className="p-3">Waktu WIB</th><th scope="col" className="p-3">V</th><th scope="col" className="p-3">A</th><th scope="col" className="p-3">W</th><th scope="col" className="p-3">Wh</th><th scope="col" className="p-3">Status</th></tr></thead><tbody>{points.map((point) => <tr key={point.bucket} className="border-b border-[var(--color-border)] last:border-0"><td className="p-3 whitespace-nowrap">{timestamp(point.bucket)}</td><td className="p-3 tabular-nums">{number(point.bus_voltage_avg_v, 2, "")}</td><td className="p-3 tabular-nums">{number(point.current_avg_a, 3, "")}</td><td className="p-3 tabular-nums">{number(point.power_avg_w, 2, "")}</td><td className="p-3 tabular-nums">{number(point.energy_wh_last, 2, "")}</td><td className="p-3">{point.availability}</td></tr>)}{!history.isLoading && points.length === 0 ? <tr><td colSpan={6} className="p-6 text-center text-[var(--color-text-muted)]">Belum ada data daya pada rentang ini.</td></tr> : null}</tbody></table></Card></section>
+    <section><h2 className="mb-3 text-base font-semibold text-[var(--color-text)]">Data Sensor</h2><Card className="overflow-x-auto p-0"><table className="min-w-full text-left text-xs"><caption className="sr-only">Riwayat pengukuran daya SEN0291 dalam waktu WIB</caption><thead className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]"><tr><th scope="col" className="p-3">Waktu WIB</th><th scope="col" className="p-3">V</th><th scope="col" className="p-3">A</th><th scope="col" className="p-3">W</th><th scope="col" className="p-3">Wh</th><th scope="col" className="p-3">Status</th></tr></thead><tbody>{visibleRows.map((point) => <tr key={point.bucket} className="border-b border-[var(--color-border)] last:border-0"><td className="p-3 whitespace-nowrap">{timestamp(point.bucket)}</td><td className="p-3 tabular-nums">{number(point.bus_voltage_avg_v, 2, "")}</td><td className="p-3 tabular-nums">{number(point.current_avg_a, 3, "")}</td><td className="p-3 tabular-nums">{number(point.power_avg_w, 2, "")}</td><td className="p-3 tabular-nums">{number(point.energy_wh_last, 2, "")}</td><td className="p-3">{point.availability}</td></tr>)}{!history.isLoading && points.length === 0 ? <tr><td colSpan={6} className="p-6 text-center text-[var(--color-text-muted)]">Belum ada data daya pada rentang ini.</td></tr> : null}</tbody></table></Card>{points.length > 0 ? <div className="mt-3 flex flex-col items-center gap-2 sm:flex-row sm:justify-between"><p className="text-xs text-[var(--color-text-muted)]">Menampilkan {visibleRows.length} dari {points.length} titik, terbaru di atas</p>{visibleRows.length < points.length ? <button type="button" onClick={() => setRowLimit((n) => n + TABLE_PAGE)} className="inline-flex min-h-10 items-center rounded-xl border border-[var(--color-border)] px-4 text-sm font-medium text-[var(--color-text)] hover:bg-white/5">Tampilkan {Math.min(TABLE_PAGE, points.length - visibleRows.length)} lagi</button> : null}</div> : null}</section>
   </div>;
 }
 

@@ -97,7 +97,7 @@ test.describe("honest lightning empty state", () => {
     });
 
     await page.goto("/");
-    const section = page.getByRole("heading", { name: "Petir Saat Ini" }).locator("xpath=../../..");
+    const section = page.getByRole("heading", { name: "Petir Saat Ini" }).locator("xpath=ancestor::section[1]");
     await expect(section.getByText("Belum ada pengamatan petir yang valid")).toBeVisible();
     await expect(section.getByText("—", { exact: true })).toHaveCount(3);
     await expect(section.getByText("Tenang", { exact: true })).toHaveCount(0);

@@ -13,6 +13,9 @@ import {
 } from "@/lib/api";
 import { useSirenAuditHistory, useSirenAuditLatest, useSirenAuditOptions } from "@/hooks/useSirenAudit";
 
+// Development proxies to the production API; a real siren command must never be sent from a local build.
+const DEV_COMMAND_LOCK = process.env.NODE_ENV !== "production";
+
 interface SirenAuditPanelProps {
   node?: string;
 }
@@ -182,9 +185,10 @@ export function SirenAuditPanel({ node }: SirenAuditPanelProps) {
   const cooldownActive = (latestItem?.cooldownRemainingSeconds ?? 0) > 0 && latestItem?.nodeId === latestNode;
   const operatorsConfigured = (options?.operators?.length ?? 0) > 0;
   const nodesConfigured = (options?.nodes?.length ?? 0) > 0;
-  const submitDisabled = submitting || validations.length > 0 || !operatorsConfigured || !nodesConfigured;
+  const submitDisabled = DEV_COMMAND_LOCK || submitting || validations.length > 0 || !operatorsConfigured || !nodesConfigured;
 
   async function handleSubmit() {
+    if (DEV_COMMAND_LOCK) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -355,6 +359,7 @@ export function SirenAuditPanel({ node }: SirenAuditPanelProps) {
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-[var(--color-text-muted)]">
+              {DEV_COMMAND_LOCK ? "Pengiriman dikunci di mode development agar sirine fisik tidak berbunyi. " : null}
               Cooldown per node: {options?.limits.cooldownSeconds ?? 60} detik. Status dikunci supaya test tidak spam.
             </p>
             <button

@@ -1,34 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { Icon } from "@/components/common/Icon";
+import { StationHero } from "@/components/overview/StationHero";
+import { StationShowcase } from "@/components/overview/StationShowcase";
+import { useSiteConfig } from "@/components/common/SiteConfigProvider";
 import { useWeatherLatest } from "@/hooks/useLatest";
 import { useHealth } from "@/hooks/useHealth";
 import { useLightningLatest } from "@/hooks/useLightningLatest";
-import { useLatestLightningEvents } from "@/hooks/useLightningEvents";
-import { StatusStrip } from "@/components/overview/StatusStrip";
 import { DailyForecastSection } from "@/components/overview/DailyForecastSection";
 import { OverviewGrid } from "@/components/overview/OverviewGrid";
 import { LightningOverviewSection } from "@/components/overview/LightningOverviewSection";
 import { NodeSelect } from "@/components/common/NodeSelect";
 import { formatRelativeFromIso } from "@/lib/realtime";
 import type { NodeStatus } from "@/lib/types";
-import { LightningEventsTable } from "@/components/lightning/LightningEventsTable";
 import { EmptyState } from "@/components/common/EmptyState";
 import { QueryErrorState } from "@/components/common/QueryState";
 import { DEFAULT_NODE_ID } from "@/lib/station";
-
-function formatWeatherSource(val?: string | null): string {
-  if (!val) return "—";
-  if (val === "uno_weather") return "Sensor cuaca";
-  return val.replaceAll("_", " ");
-}
-
-function formatWeatherDevice(val?: string | null): string {
-  if (!val) return "—";
-  if (val.includes("DFRobot")) return "USB DFRobot";
-  if (val.includes("/dev/serial/by-id/")) return val.split("/dev/serial/by-id/")[1] ?? "Serial USB";
-  return val;
-}
 
 function formatWeatherLatestTs(val?: string | null): string {
   if (!val) return "—";
@@ -91,6 +80,7 @@ function getWeatherFreshness(nodeStatus: NodeStatus | null | undefined, isoTs?: 
 }
 
 export default function OverviewPage() {
+  const site = useSiteConfig();
   const [node, setNode] = useState<string>(DEFAULT_NODE_ID);
 
   const nodeParam = node || undefined;
@@ -98,101 +88,67 @@ export default function OverviewPage() {
   const weatherQuery = useWeatherLatest(nodeParam);
   const healthQuery = useHealth(nodeParam);
   const lightningQuery = useLightningLatest(nodeParam);
-  const eventsQuery = useLatestLightningEvents(nodeParam);
   const latest = weatherQuery.data;
   const health = healthQuery.data;
   const lightning = lightningQuery.data;
-  const latestEvents = eventsQuery.data;
   const weatherFreshness = getWeatherFreshness(health?.station_status, latest?.minute?.minute_utc);
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-3">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold text-[var(--color-text)] sm:text-2xl">Ringkasan</h1>
-          <p className="max-w-2xl text-sm text-[var(--color-text-muted)]">
-            Pantau cuaca dan aktivitas petir dari satu halaman utama. Halaman Petir tetap tersedia saat butuh
-            detail lebih lengkap.
-          </p>
-        </div>
-        <div className="flex flex-col gap-2 sm:items-end">
-          <NodeSelect value={node} onChange={setNode} />
-        </div>
-      </div>
+    <div className="flex flex-col gap-8 sm:gap-10">
+      <StationHero
+        siteName={site.siteName}
+        nodeStatus={health?.station_status}
+        lightningStatus={lightning?.minute?.status}
+        updatedAt={health?.updated_at_utc}
+        loading={healthQuery.isLoading || lightningQuery.isLoading}
+      />
 
-      {healthQuery.isError ? (
-        <QueryErrorState error={healthQuery.error} onRetry={() => healthQuery.refetch()} label="Status stasiun" />
-      ) : (
-        <StatusStrip
-          health={health}
-          healthLoading={healthQuery.isLoading}
-          lightning={lightning}
-          lightningLoading={lightningQuery.isLoading}
-        />
-      )}
+      <DailyForecastSection node={nodeParam} actions={<NodeSelect value={node} onChange={setNode} />} />
 
-      <DailyForecastSection node={nodeParam} />
+      <div className="grid gap-8 lg:grid-cols-2 lg:gap-6">
+        {lightningQuery.isError ? (
+          <QueryErrorState error={lightningQuery.error} onRetry={() => lightningQuery.refetch()} label="Status petir" />
+        ) : (
+          <LightningOverviewSection
+            lightning={lightning}
+            lightningLoading={lightningQuery.isLoading}
+            nodeStatus={health?.station_status}
+          />
+        )}
 
-      {lightningQuery.isError ? (
-        <QueryErrorState error={lightningQuery.error} onRetry={() => lightningQuery.refetch()} label="Status petir" />
-      ) : (
-        <LightningOverviewSection
-          lightning={lightning}
-          lightningLoading={lightningQuery.isLoading}
-          nodeStatus={health?.station_status}
-        />
-      )}
-
-      {eventsQuery.isError ? (
-        <QueryErrorState error={eventsQuery.error} onRetry={() => eventsQuery.refetch()} label="Kejadian petir" />
-      ) : (
-        <LightningEventsTable
-          items={latestEvents?.items ?? []}
-          loading={eventsQuery.isLoading}
-          pagination={null}
-          title="Kejadian Terbaru"
-          detail="Event terbaru sensor, tidak dibatasi filter rentang waktu halaman Petir"
-        />
-      )}
-
-      {weatherQuery.isError ? (
-        <QueryErrorState error={weatherQuery.error} onRetry={() => weatherQuery.refetch()} label="Cuaca saat ini" />
-      ) : !weatherQuery.isLoading && !latest?.minute ? (
-        <EmptyState
-          message="Data cuaca belum tersedia"
-          detail="Status aman tidak ditampilkan sampai data sensor yang valid tersedia."
-        />
-      ) : (
         <section className="flex flex-col gap-4">
-        <div className="space-y-2">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-[var(--color-text)] sm:text-lg">Cuaca Saat Ini</h2>
-              <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${weatherFreshness.className}`}>
-                <span className={`inline-flex h-2 w-2 rounded-full ${weatherFreshness.dotClassName}`} aria-hidden="true" />
-                {weatherFreshness.label}
-              </span>
-            </div>
-            <p className="text-sm text-[var(--color-text-muted)]">
-              Data sensor terbaru dari perangkat cuaca. Jika sensor offline, data realtime akan ditandai dengan jelas.
-            </p>
-          </div>
-          {!weatherQuery.isLoading && latest?.minute ? (
-            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-xs text-[var(--color-text-muted)]">
-              <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1">
-                <span><span className="font-medium text-[var(--color-text)]">Mode data:</span> Data sensor terbaru</span>
-                <span><span className="font-medium text-[var(--color-text)]">Status data:</span> {weatherFreshness.label}</span>
-                <span><span className="font-medium text-[var(--color-text)]">Kondisi:</span> {weatherFreshness.detail}</span>
-                <span><span className="font-medium text-[var(--color-text)]">Diperbarui:</span> {formatWeatherLatestTs(latest.minute.minute_utc)}</span>
-                <span><span className="font-medium text-[var(--color-text)]">Sumber:</span> {formatWeatherSource(latest.minute.source)}</span>
-                <span><span className="font-medium text-[var(--color-text)]">Perangkat:</span> {formatWeatherDevice(latest.minute.device)}</span>
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sea/15 text-[var(--color-sea)]"><Icon name="cloud" /></span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold tracking-tight text-[var(--color-text)]">Cuaca Saat Ini</h2>
+                  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${weatherFreshness.className}`}>
+                    <span className={`inline-flex h-2 w-2 rounded-full ${weatherFreshness.dotClassName}`} aria-hidden="true" />
+                    {weatherFreshness.label}
+                  </span>
+                </div>
+                <p className="text-sm text-[var(--color-text-muted)]">
+                  {latest?.minute ? `Diperbarui ${formatWeatherLatestTs(latest.minute.minute_utc)}` : "Data sensor cuaca terbaru"}
+                </p>
               </div>
             </div>
-          ) : null}
-        </div>
-        <OverviewGrid minute={latest?.minute} loading={weatherQuery.isLoading} nodeStatus={health?.station_status} />
+            <Link href="/weather" className="shrink-0 text-sm font-medium text-[var(--color-sea)] hover:underline">Detail →</Link>
+          </div>
+          {weatherQuery.isError ? (
+            <QueryErrorState error={weatherQuery.error} onRetry={() => weatherQuery.refetch()} label="Cuaca saat ini" />
+          ) : !weatherQuery.isLoading && !latest?.minute ? (
+            <EmptyState
+              message="Data cuaca belum tersedia"
+              detail="Status aman tidak ditampilkan sampai data sensor yang valid tersedia."
+            />
+          ) : (
+            <OverviewGrid minute={latest?.minute} loading={weatherQuery.isLoading} nodeStatus={health?.station_status} />
+          )}
         </section>
-      )}
+      </div>
+
+      <StationShowcase />
 
     </div>
   );

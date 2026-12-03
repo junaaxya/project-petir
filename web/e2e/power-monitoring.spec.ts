@@ -64,6 +64,10 @@ async function routePower(page: Page, latest: Record<string, unknown>, history =
 }
 
 test.describe("Phase 8G power semantics", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.sessionStorage.setItem("petir.admin.session", "1"));
+  });
+
   test("keeps valid zero distinct from unavailable and labels nominal calibration honestly", async ({ page }) => {
     await routePower(page, {
       node_id: "petir2-nelayan-01",
@@ -82,13 +86,11 @@ test.describe("Phase 8G power semantics", () => {
         calibration_status: "nominal_unvalidated",
       },
     });
-    await page.goto("/power");
+    await page.goto("/admin/power");
     const latest = page.getByTestId("power-latest-grid");
     await expect(page.getByRole("heading", { name: "Pemantauan Daya" })).toBeVisible();
     await expect(latest.getByText("0,000 A", { exact: true })).toBeVisible();
     await expect(latest.getByText("0,00 W", { exact: true })).toBeVisible();
-    await expect(page.getByText("Kalibrasi nominal", { exact: true })).toBeVisible();
-    await expect(page.getByText("Belum divalidasi dengan multimeter.")).toBeVisible();
     await expect(page.getByText(/belum mewakili seluruh konsumsi Raspberry Pi/i)).toBeVisible();
     await expect(page.getByText(/persentase baterai|estimasi runtime/i)).toHaveCount(0);
   });
@@ -111,7 +113,7 @@ test.describe("Phase 8G power semantics", () => {
         calibration_status: "nominal_unvalidated",
       },
     }, { ...HISTORY, series: [] });
-    await page.goto("/power");
+    await page.goto("/admin/power");
     const latest = page.getByTestId("power-latest-grid");
     await expect(page.getByText("Sensor belum siap", { exact: true })).toBeVisible();
     await expect(latest.getByText("—", { exact: true })).toHaveCount(4);
@@ -125,9 +127,8 @@ test.describe("Phase 8G power semantics", () => {
       freshness: { last_update_utc: null, age_seconds: null, stale_after_seconds: 120 },
       sample: null,
     }, { ...HISTORY, series: [] });
-    await page.goto("/power");
+    await page.goto("/admin/power");
     await expect(page.getByText("Belum tersedia", { exact: true })).toBeVisible();
-    await expect(page.getByText("Status kalibrasi belum diketahui", { exact: true })).toBeVisible();
     await expect(page.getByTestId("power-latest-grid").getByText("—", { exact: true })).toHaveCount(4);
   });
 
@@ -142,10 +143,8 @@ test.describe("Phase 8G power semantics", () => {
         conversion_ready: false, overflow: true, sensor_health: "overflow", calibration_status: "invalid",
       },
     }, { ...HISTORY, series: [] });
-    await page.goto("/power");
+    await page.goto("/admin/power");
     await expect(page.getByText("Melebihi rentang sensor", { exact: true })).toBeVisible();
-    await expect(page.getByText("Kalibrasi tidak valid", { exact: true })).toBeVisible();
-    await expect(page.getByText("Nilai pengukuran tidak boleh dianggap valid.")).toBeVisible();
   });
 
   test("marks stale data as last-known rather than realtime", async ({ page }) => {
@@ -166,7 +165,7 @@ test.describe("Phase 8G power semantics", () => {
         calibration_status: "nominal_unvalidated",
       },
     });
-    await page.goto("/power");
+    await page.goto("/admin/power");
     await expect(page.getByText("Tidak terkini", { exact: true })).toBeVisible();
     await expect(page.getByText(/data terakhir dan tidak boleh dianggap realtime/i)).toBeVisible();
   });

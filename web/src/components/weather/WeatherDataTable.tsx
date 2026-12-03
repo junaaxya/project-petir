@@ -241,7 +241,7 @@ export function WeatherDataTable({ series, loading, rawLimited = false }: Weathe
         <button
           type="button"
           onClick={() => exportCsv(sorted, columns)}
-          className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-medium text-[var(--color-text)] transition-colors hover:border-blue-500 hover:text-blue-400"
+          className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-medium text-[var(--color-text)] transition-colors hover:border-sea hover:text-sea"
         >
           Ekspor CSV
         </button>

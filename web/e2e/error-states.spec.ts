@@ -63,6 +63,10 @@ async function fulfillEmptyApi(route: Route) {
 }
 
 test.describe("protected query states", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.sessionStorage.setItem("petir.admin.session", "1"));
+  });
+
   for (const scenario of [
     { status: 401 as const, testId: "query-error-authentication", text: "Autentikasi diperlukan" },
     { status: 403 as const, testId: "query-error-forbidden", text: "Akses tidak diizinkan" },
@@ -70,7 +74,7 @@ test.describe("protected query states", () => {
   ]) {
     test(`renders HTTP ${scenario.status} explicitly`, async ({ page }, testInfo) => {
       await failAllApi(page, scenario.status);
-      await page.goto("/health");
+      await page.goto("/admin/health");
       await expect(page.getByTestId(scenario.testId).first()).toContainText(scenario.text);
       await expect(page.getByText("Tidak ada gangguan teknis terbaru")).toHaveCount(0);
       await expect(page.getByText("Belum ada aktivitas sistem")).toHaveCount(0);
@@ -85,7 +89,7 @@ test.describe("protected query states", () => {
 
   test("renders network failure explicitly", async ({ page }) => {
     await page.route("**/api/**", (route) => route.abort("connectionrefused"));
-    await page.goto("/health");
+    await page.goto("/admin/health");
     await expect(page.getByTestId("query-error-network").first()).toContainText("Gagal terhubung");
   });
 
@@ -93,7 +97,7 @@ test.describe("protected query states", () => {
     { path: "/", name: "ringkasan" },
     { path: "/weather", name: "cuaca" },
     { path: "/lightning", name: "petir" },
-    { path: "/quality", name: "kualitas" },
+    { path: "/admin/quality", name: "kualitas" },
   ]) {
     test(`keeps ${surface.name} HTTP 503 distinct from empty data`, async ({ page }) => {
       await failAllApi(page, 503);
@@ -102,7 +106,7 @@ test.describe("protected query states", () => {
     });
   }
 
-  test("keeps operator endpoints dormant until protected panel is opened", async ({ page }) => {
+  test("redirects admin pages to login without a session and keeps operator endpoints dormant", async ({ page, context }) => {
     const protectedRequests: string[] = [];
     await page.route("**/api/**", async (route) => {
       const pathname = new URL(route.request().url()).pathname;
@@ -115,12 +119,12 @@ test.describe("protected query states", () => {
       }
       await fulfillEmptyApi(route);
     });
-    await page.goto("/health");
-    await expect(page.getByRole("button", { name: "Buka panel operator" })).toBeVisible();
+    await context.clearCookies();
+    await page.addInitScript(() => window.sessionStorage.removeItem("petir.admin.session"));
+    await page.goto("/admin/health");
+    await expect(page).toHaveURL(/\/admin\/login/);
+    await expect(page.getByRole("heading", { name: "Masuk Admin" })).toBeVisible();
     await expect.poll(() => protectedRequests.length).toBe(0);
-
-    await page.getByRole("button", { name: "Buka panel operator" }).click();
-    await expect.poll(() => protectedRequests.length).toBeGreaterThan(0);
   });
 
   test("renders disabled siren surface as unavailable instead of empty", async ({ page }) => {
@@ -132,9 +136,8 @@ test.describe("protected query states", () => {
 
   test("keeps genuine HTTP 200 empty data as empty-state", async ({ page }) => {
     await page.route("**/api/**", fulfillEmptyApi);
-    await page.goto("/health");
+    await page.goto("/admin/health");
     await expect(page.getByText("Tidak ada data stream")).toBeVisible();
-    await page.getByRole("button", { name: "Buka panel operator" }).click();
     await expect(page.getByText("Tidak ada gangguan teknis terbaru")).toBeVisible();
     await expect(page.getByText("Belum ada aktivitas sistem")).toBeVisible();
     await expect(page.locator("[data-testid^='query-error-']")).toHaveCount(0);
@@ -145,7 +148,7 @@ test.describe("protected query states", () => {
       await new Promise((resolve) => setTimeout(resolve, 2_000));
       await fulfillEmptyApi(route);
     });
-    await page.goto("/health");
+    await page.goto("/admin/health");
     await expect(page.locator(".animate-pulse").first()).toBeVisible();
   });
 
@@ -175,7 +178,7 @@ test.describe("protected query states", () => {
         }),
       });
     });
-    await page.goto("/health");
+    await page.goto("/admin/health");
     await expect(page.getByTestId("stale-data-indicator")).toContainText("Data tidak terkini");
     await expect(page.getByTestId("fresh-data-indicator")).toHaveCount(0);
   });
@@ -183,7 +186,7 @@ test.describe("protected query states", () => {
 
 test("mobile content can scroll clear of fixed navigation", async ({ page }, testInfo) => {
   await page.route("**/api/**", fulfillEmptyApi);
-  await page.goto("/health");
+  await page.goto("/");
   if (!testInfo.project.name.startsWith("mobile")) {
     await expect(page.locator("nav.fixed.bottom-0")).toBeHidden();
     return;

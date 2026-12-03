@@ -11,7 +11,8 @@ interface StrikeSummaryTableProps {
 }
 
 function fmtTs(ts: string): string {
-  return new Date(ts).toLocaleString([], {
+  return new Date(ts).toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
     month: "short",
     day: "numeric",
     hour: "2-digit",

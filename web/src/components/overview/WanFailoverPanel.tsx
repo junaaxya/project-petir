@@ -126,7 +126,7 @@ function Timeline({ items }: { items: WanFailoverEvent[] }) {
     <ol className="space-y-3">
       {items.map((item, index) => (
         <li key={`${item.ts_utc ?? "event"}-${item.event_type ?? "unknown"}-${index}`} className="relative pl-6">
-          <span className="absolute left-0 top-2 h-2.5 w-2.5 rounded-full bg-blue-400" aria-hidden="true" />
+          <span className="absolute left-0 top-2 h-2.5 w-2.5 rounded-full bg-sea" aria-hidden="true" />
           {index < items.length - 1 ? (
             <span className="absolute left-[4px] top-4 h-[calc(100%-0.5rem)] w-px bg-[var(--color-border)]" aria-hidden="true" />
           ) : null}

@@ -2,38 +2,28 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-const NAV_LINKS = [
-  { href: "/", label: "Ringkasan", icon: "⊞" },
-  { href: "/weather", label: "Cuaca", icon: "🌤" },
-  { href: "/power", label: "Daya", icon: "W" },
-  { href: "/lightning", label: "Petir", icon: "⚡" },
-  { href: "/health", label: "Kesehatan", icon: "♥" },
-  { href: "/quality", label: "Kualitas", icon: "◈" },
-];
+import { Icon } from "@/components/common/Icon";
+import { PUBLIC_NAV, isNavActive } from "@/lib/navigation";
 
 export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-20 border-t border-[var(--color-border)] bg-[var(--color-bg)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+    <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/5 bg-[var(--color-bg)]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden">
       <div className="flex items-stretch">
-        {NAV_LINKS.map((link) => {
-          const active = link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
+        {PUBLIC_NAV.map((link) => {
+          const active = isNavActive(pathname, link.href);
           return (
             <Link
               key={link.href}
               href={link.href}
-              className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-center transition-colors min-h-[56px] ${
-                active
-                  ? "text-blue-400"
-                  : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 text-center transition-colors ${
+                active ? "text-[var(--color-accent)]" : "text-[var(--color-text-muted)]"
               }`}
             >
-              <span className="text-base leading-none" aria-hidden="true">
-                {link.icon}
-              </span>
-              <span className="text-[10px] font-medium leading-tight">{link.label}</span>
+              <Icon name={link.icon} className="h-5 w-5" />
+              <span className="text-[10px] font-semibold">{link.label}</span>
             </Link>
           );
         })}

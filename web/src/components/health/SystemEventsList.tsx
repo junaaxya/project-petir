@@ -16,7 +16,7 @@ type DisplayEvent = SystemEvent & {
 
 const LEVEL_COLORS: Record<SystemLevel, string> = {
   debug: "text-slate-400",
-  info: "text-blue-400",
+  info: "text-sea",
   warn: "text-amber-400",
   error: "text-red-400",
   critical: "text-red-300 font-semibold",
@@ -24,7 +24,7 @@ const LEVEL_COLORS: Record<SystemLevel, string> = {
 
 const LEVEL_BADGES: Record<SystemLevel, string> = {
   debug: "bg-slate-900/50 text-slate-300 border-slate-700",
-  info: "bg-blue-900/30 text-blue-300 border-blue-800",
+  info: "bg-sea/10 text-sea border-sea/40",
   warn: "bg-amber-900/30 text-amber-300 border-amber-800",
   error: "bg-red-900/30 text-red-300 border-red-800",
   critical: "bg-red-900/50 text-red-200 border-red-700",
@@ -300,7 +300,7 @@ export function SystemEventsList({
                   className={[
                     "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                     active
-                      ? "border-blue-700 bg-blue-900/30 text-blue-200"
+                      ? "border-sea/40 bg-sea/10 text-sea"
                       : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
                   ].join(" ")}
                 >

@@ -6,6 +6,23 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  allowedDevOrigins: ["127.0.0.1"],
+  async headers() {
+    if (process.env.NODE_ENV !== "development") return [];
+    return [
+      {
+        source: "/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
+      },
+    ];
+  },
+  async redirects() {
+    return [
+      { source: "/power", destination: "/admin/power", permanent: false },
+      { source: "/health", destination: "/admin/health", permanent: false },
+      { source: "/quality", destination: "/admin/quality", permanent: false },
+    ];
+  },
   async rewrites() {
     const target = process.env.API_PROXY_TARGET || "http://server:8000";
     return [

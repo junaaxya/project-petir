@@ -72,7 +72,7 @@ export function WindRoseChart({ series, loading }: WindRoseChartProps) {
     tooltip: {
       trigger: "item",
       backgroundColor: "#1a1d27",
-      borderColor: "#2a2d3a",
+      borderColor: "#1c3550",
       textStyle: { color: "#e2e8f0", fontSize: 12 },
       formatter: (params: { name: string; value: number }) =>
         `${params.name}: ${params.value} pembacaan`,
@@ -82,14 +82,14 @@ export function WindRoseChart({ series, loading }: WindRoseChartProps) {
       type: "category",
       data: DIR_LABELS,
       boundaryGap: false,
-      axisLine: { lineStyle: { color: "#2a2d3a" } },
-      axisLabel: { color: "#94a3b8", fontSize: 11 },
-      splitLine: { lineStyle: { color: "#2a2d3a" } },
+      axisLine: { lineStyle: { color: "#1c3550" } },
+      axisLabel: { color: "#8fa6bc", fontSize: 11 },
+      splitLine: { lineStyle: { color: "#1c3550" } },
     },
     radiusAxis: {
-      axisLabel: { color: "#94a3b8", fontSize: 9 },
+      axisLabel: { color: "#8fa6bc", fontSize: 9 },
       axisLine: { show: false },
-      splitLine: { lineStyle: { color: "#2a2d3a" } },
+      splitLine: { lineStyle: { color: "#1c3550" } },
     },
     series: [
       {

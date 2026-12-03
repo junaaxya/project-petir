@@ -13,9 +13,11 @@ const config: Config = {
         stale: "#d97706",
         offline: "#dc2626",
         nodata: "#6b7280",
+        accent: "#fbbf24",
+        sea: "#38bdf8",
       },
       fontFamily: {
-        sans: ["IBM Plex Sans", "system-ui", "sans-serif"],
+        sans: ["Plus Jakarta Sans", "system-ui", "sans-serif"],
         mono: ["IBM Plex Mono", "monospace"],
       },
     },

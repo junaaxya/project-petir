@@ -9,7 +9,8 @@ import { Card } from "@/components/common/Card";
 import { PaginationControls } from "@/components/common/PaginationControls";
 
 function fmtTs(ts: string): string {
-  return new Date(ts).toLocaleString([], {
+  return new Date(ts).toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -123,7 +124,7 @@ export function LightningEventsTable({ items, loading, pagination = null, onPage
             {title}
             <span className="ml-2 font-normal normal-case">({items.length} kejadian)</span>
           </p>
-          <p className="mt-0.5 text-[10px] text-[var(--color-text-muted)]">
+          <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
             {detail}
           </p>
         </div>
@@ -131,7 +132,7 @@ export function LightningEventsTable({ items, loading, pagination = null, onPage
           type="button"
           onClick={() => void handleExport()}
           disabled={items.length === 0 || exporting}
-          className="shrink-0 self-start rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] transition-colors hover:border-blue-500 hover:text-blue-400 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[var(--color-border)] disabled:hover:text-[var(--color-text)] sm:self-auto sm:py-1"
+          className="shrink-0 self-start rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] transition-colors hover:border-sea hover:text-sea disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[var(--color-border)] disabled:hover:text-[var(--color-text)] sm:self-auto sm:py-1"
         >
           {exporting ? "Menyiapkan CSV..." : onExport ? "Ekspor semua (maks. 10.000)" : "Ekspor halaman ini"}
         </button>
@@ -147,7 +148,26 @@ export function LightningEventsTable({ items, loading, pagination = null, onPage
         <EmptyState message="Belum ada sambaran" detail="Sensor belum mendeteksi sambaran petir. Info gangguan dan derau tersedia di tabel ringkasan di atas." />
       ) : (
         <>
-          <div className="overflow-x-auto">
+          <ul className="flex flex-col gap-2 sm:hidden">
+            {items.map((event) => {
+              const typeColor = event.event_type ? EVENT_TYPE_COLORS[event.event_type] : "text-[var(--color-text-muted)]";
+              const typeLabel = event.event_type ? EVENT_TYPE_LABELS[event.event_type] : "—";
+              return (
+                <li key={event.event_id ?? event.edge_id ?? event.ts_pi_utc} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`text-sm font-semibold ${typeColor}`}>{typeLabel}</span>
+                    <span className="font-mono text-xs tabular-nums text-[var(--color-text-muted)]">{fmtTs(event.ts_pi_utc)}</span>
+                  </div>
+                  <dl className="mt-1.5 grid grid-cols-3 gap-2 text-xs">
+                    <div><dt className="text-[var(--color-text-muted)]">Jarak</dt><dd className="text-[var(--color-text)]">{event.distance_km != null ? `${event.distance_km} km` : "—"}</dd></div>
+                    <div><dt className="text-[var(--color-text-muted)]">Energi</dt><dd className="text-[var(--color-text)]">{event.energy_raw ?? "—"}</dd></div>
+                    <div><dt className="text-[var(--color-text-muted)]">Derau</dt><dd className="text-[var(--color-text)]">{event.noise_level ?? "—"}</dd></div>
+                  </dl>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--color-border)]">

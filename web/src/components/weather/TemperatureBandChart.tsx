@@ -44,18 +44,18 @@ export function TemperatureBandChart({ series, buckets, loading }: TemperatureBa
   const option = {
     backgroundColor: "transparent",
     animation: !largeDataset,
-    grid: { top: 56, right: 8, bottom: 52, left: 8, containLabel: true },
+    grid: { top: 56, right: 8, bottom: 8, left: 8, containLabel: true },
     tooltip: {
       trigger: "axis",
       backgroundColor: "#1a1d27",
-      borderColor: "#2a2d3a",
+      borderColor: "#1c3550",
       textStyle: { color: "#e2e8f0", fontSize: 12 },
     },
     legend: {
       type: "scroll",
       orient: "horizontal",
       data: ["Min", "Maks", "Rata²"],
-      textStyle: { color: "#94a3b8", fontSize: 10 },
+      textStyle: { color: "#8fa6bc", fontSize: 10 },
       top: 0,
       left: 0,
       right: 0,
@@ -65,17 +65,17 @@ export function TemperatureBandChart({ series, buckets, loading }: TemperatureBa
     xAxis: {
       type: "category",
       data: buckets,
-      axisLine: { lineStyle: { color: "#2a2d3a" } },
-      axisLabel: { color: "#94a3b8", fontSize: 10, rotate: 35, hideOverlap: true },
+      axisLine: { lineStyle: { color: "#1c3550" } },
+      axisLabel: { color: "#8fa6bc", fontSize: 10, rotate: 0, hideOverlap: true, margin: 10 },
       splitLine: { show: false },
     },
     yAxis: {
       type: "value",
       name: "",
-      nameTextStyle: { color: "#94a3b8", fontSize: 10 },
-      axisLabel: { color: "#94a3b8", fontSize: 9 },
+      nameTextStyle: { color: "#8fa6bc", fontSize: 10 },
+      axisLabel: { color: "#8fa6bc", fontSize: 9 },
       axisLine: { show: false },
-      splitLine: { lineStyle: { color: "#2a2d3a" } },
+      splitLine: { lineStyle: { color: "#1c3550" } },
     },
     series: [
       {

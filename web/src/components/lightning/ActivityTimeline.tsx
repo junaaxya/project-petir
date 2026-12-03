@@ -74,33 +74,33 @@ export function ActivityTimeline({ series, loading, interval }: ActivityTimeline
 
   const option = {
     backgroundColor: "transparent",
-    grid: { top: 32, right: 16, bottom: 48, left: 40, containLabel: false },
+    grid: { top: 32, right: 16, bottom: 28, left: 40, containLabel: false },
     tooltip: {
       trigger: "axis",
       axisPointer: { type: "shadow" },
       backgroundColor: "#1a1d27",
-      borderColor: "#2a2d3a",
+      borderColor: "#1c3550",
       textStyle: { color: "#e2e8f0", fontSize: 12 },
     },
     legend: {
       data: ["Petir", "Gangguan", "Derau"],
-      textStyle: { color: "#94a3b8", fontSize: 11 },
+      textStyle: { color: "#8fa6bc", fontSize: 11 },
       top: 0,
       right: 0,
     },
     xAxis: {
       type: "category",
       data: buckets,
-      axisLine: { lineStyle: { color: "#2a2d3a" } },
-      axisLabel: { color: "#94a3b8", fontSize: 10, rotate: 30 },
+      axisLine: { lineStyle: { color: "#1c3550" } },
+      axisLabel: { color: "#8fa6bc", fontSize: 10, rotate: 0, hideOverlap: true, margin: 10 },
       splitLine: { show: false },
     },
     yAxis: {
       type: "value",
       minInterval: 1,
-      axisLabel: { color: "#94a3b8", fontSize: 10 },
+      axisLabel: { color: "#8fa6bc", fontSize: 10 },
       axisLine: { show: false },
-      splitLine: { lineStyle: { color: "#2a2d3a" } },
+      splitLine: { lineStyle: { color: "#1c3550" } },
     },
     series: [
       {

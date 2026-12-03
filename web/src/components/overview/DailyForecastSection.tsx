@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { Icon } from "@/components/common/Icon";
 import { Card } from "@/components/common/Card";
 import { QueryErrorState } from "@/components/common/QueryState";
 import { useDailyForecast } from "@/hooks/useDailyForecast";
@@ -29,36 +31,42 @@ function ForecastCard({ item }: { item: DailyForecastItem }) {
 
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-3 min-[420px]:flex-row min-[420px]:items-start min-[420px]:justify-between">
+        <div className="space-y-1.5">
           <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">{item.label}</p>
           <div className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${styles.badge}`}>
             <span className={`inline-flex h-2 w-2 rounded-full ${styles.dot}`} aria-hidden="true" />
             {levelLabel(item.level)}
           </div>
         </div>
-        <div className="text-right">
+        <div className="min-[420px]:text-right">
           <p className="text-[11px] text-[var(--color-text-muted)]">{baseTimeLabel}</p>
           <p className="text-sm font-semibold text-[var(--color-text)]">
             {item.peak_window ? `${item.peak_window} WIB` : "Belum ada waktu dominan"}
           </p>
         </div>
       </div>
-      <p className="text-sm text-[var(--color-text-muted)]">{item.reasons.join(" • ")}</p>
+      <p className="text-sm leading-6 text-[var(--color-text-muted)]">{item.reasons.join(" • ")}</p>
     </Card>
   );
 }
 
-export function DailyForecastSection({ node }: { node?: string }) {
+export function DailyForecastSection({ node, actions }: { node?: string; actions?: ReactNode }) {
   const query = useDailyForecast(node);
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="space-y-1">
-        <h2 className="text-base font-semibold text-[var(--color-text)] sm:text-lg">Prediksi Hari Ini</h2>
-        <p className="text-sm text-[var(--color-text-muted)]">
-          {query.data ? `Hari ini ${query.data.today_label} (WIB)` : "Hari ini (WIB)"}
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent"><Icon name="alert" /></span>
+          <div>
+            <h2 className="text-lg font-bold tracking-tight text-[var(--color-text)]">Prediksi Hari Ini</h2>
+            <p className="text-sm text-[var(--color-text-muted)]">
+              {query.data ? `Hari ini ${query.data.today_label} (WIB)` : "Hari ini (WIB)"}
+            </p>
+          </div>
+        </div>
+        {actions}
       </div>
 
       {query.isLoading ? (

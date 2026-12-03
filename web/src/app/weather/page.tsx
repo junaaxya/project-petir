@@ -1,10 +1,11 @@
 "use client";
 
+import { PageHeader } from "@/components/common/PageHeader";
 import { Suspense, useCallback, useEffect, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useWeatherHistory } from "@/hooks/useWeatherHistory";
 import { NodeSelect } from "@/components/common/NodeSelect";
-import { DEFAULT_NODE_ID } from "@/lib/station";
+import { DEFAULT_NODE_ID, nodeLabel } from "@/lib/station";
 import { HistoryFilterBar } from "@/components/common/HistoryFilterBar";
 import { IntervalSelector } from "@/components/weather/IntervalSelector";
 import { TemperatureBandChart } from "@/components/weather/TemperatureBandChart";
@@ -109,14 +110,16 @@ function WeatherPageContent() {
   const rawLimited = interval === "raw" && series.length >= RAW_LIMIT;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <h1 className="text-lg font-semibold text-[var(--color-text)]">Detail Cuaca</h1>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+    <div className="flex flex-col gap-6 sm:gap-8">
+      <PageHeader
+        eyebrow="Cuaca"
+        title="Riwayat Cuaca"
+        description="Grafik dan data sensor suhu, kelembapan, tekanan, cahaya, hujan, dan angin."
+        actions={<>
           <NodeSelect value={node} onChange={(value) => setQuery({ node: value || null })} />
           <IntervalSelector value={interval} onChange={(value) => setQuery({ interval: value })} disableRaw={rawDisabled} />
-        </div>
-      </div>
+        </>}
+      />
 
       <HistoryFilterBar
         preset={rangePreset}
@@ -138,7 +141,7 @@ function WeatherPageContent() {
             <p>
               {data.meta.count} titik
               {data.meta.downsampled ? " · diringkas per interval" : ""}
-              {data.node_id ? ` · lokasi sensor ${data.node_id}` : ""}
+              {data.node_id ? ` · ${nodeLabel(data.node_id)}` : ""}
             </p>
           )}
           {rawDisabled && (

@@ -10,7 +10,7 @@ export function InfoTooltip({ text, label }: InfoTooltipProps) {
         tabIndex={0}
         role="button"
         aria-label={label ?? text}
-        className="inline-flex h-4 w-4 cursor-default select-none items-center justify-center rounded-full text-[10px] font-semibold leading-none text-[var(--color-text-muted)] ring-1 ring-[var(--color-border)] transition-colors hover:text-[var(--color-text)] focus:outline-none focus:ring-blue-500"
+        className="inline-flex h-4 w-4 cursor-default select-none items-center justify-center rounded-full text-[10px] font-semibold leading-none text-[var(--color-text-muted)] ring-1 ring-[var(--color-border)] transition-colors hover:text-[var(--color-text)] focus:outline-none focus:ring-sea"
       >
         ⓘ
       </span>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Icon } from "@/components/common/Icon";
 import { Card } from "@/components/common/Card";
 import { Badge } from "@/components/common/Badge";
 import { LastEventCard } from "@/components/lightning/LastEventCard";
@@ -32,24 +33,25 @@ export function LightningOverviewSection({ lightning, lightningLoading, nodeStat
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-[var(--color-text)] sm:text-lg">Petir Saat Ini</h2>
-          <p className="text-sm text-[var(--color-text-muted)]">
-            Status cepat petir langsung di Ringkasan, detail lengkap tetap ada di halaman Petir.
-          </p>
+      <div className="flex items-end justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-[var(--color-accent)]"><Icon name="bolt" /></span>
+          <div>
+            <h2 className="text-lg font-bold tracking-tight text-[var(--color-text)]">Petir Saat Ini</h2>
+            <p className="text-sm text-[var(--color-text-muted)]">Status sensor petir menit terakhir</p>
+          </div>
         </div>
         <Link
           href="/lightning"
-          className="shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-text)] transition-colors hover:border-blue-500 hover:text-blue-400"
+          className="shrink-0 text-sm font-medium text-[var(--color-sea)] hover:underline"
         >
-          Detail petir →
+          Detail →
         </Link>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+      <div className="flex flex-col gap-4">
         <Card className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-2">
               <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
                 Status Petir
@@ -63,7 +65,7 @@ export function LightningOverviewSection({ lightning, lightningLoading, nodeStat
               )}
             </div>
 
-            <div className="max-w-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 px-3 py-2 text-sm text-[var(--color-text-muted)]">
+            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 px-3 py-2 text-sm text-[var(--color-text-muted)]">
               {lightningLoading ? (
                 <div className="h-10 w-48 animate-pulse rounded bg-[var(--color-border)]" />
               ) : realtimeUnavailable ? (
@@ -82,7 +84,8 @@ export function LightningOverviewSection({ lightning, lightningLoading, nodeStat
                   <p>
                     {minute.last_distance_km != null ? `${minute.last_distance_km} km` : "Jarak tidak diketahui"}
                     {" • "}
-                    {snapshotDetail ?? `Diperbarui ${new Date(minute.last_event_ts_utc).toLocaleTimeString([], {
+                    {snapshotDetail ?? `Diperbarui ${new Date(minute.last_event_ts_utc).toLocaleTimeString("id-ID", {
+                      timeZone: "Asia/Jakarta",
                       hour: "2-digit",
                       minute: "2-digit",
                     })}`}
@@ -97,27 +100,29 @@ export function LightningOverviewSection({ lightning, lightningLoading, nodeStat
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <CountStat label="Petir" value={minute?.lightning_count} />
             <CountStat label="Gangguan" value={minute?.disturber_count} />
             <CountStat label="Derau" value={minute?.noise_event_count} />
           </div>
 
-          <div className="rounded-xl border border-dashed border-[var(--color-border)] px-3 py-3 text-sm text-[var(--color-text-muted)]">
-            <span className="font-medium text-[var(--color-text)]">Tips cepat:</span>{" "}
-            {hasValidObservation ? (
-              <>
-                saat badge berubah dari
-                <span className="mx-1 font-medium text-green-400">Tenang</span>
-                ke status lain, pengguna bisa langsung melihat detail kejadiannya di bawah tanpa pindah halaman.
-              </>
-            ) : (
-              "status aktivitas hanya ditampilkan setelah sensor memiliki pengamatan yang valid."
-            )}
-          </div>
         </Card>
 
         <LastEventCard minute={minute} loading={lightningLoading} offlineDetail={snapshotDetail} />
+
+        <Link
+          href="/kejadian"
+          className="group flex items-center justify-between gap-4 rounded-2xl border border-accent/30 bg-accent/10 p-4 transition hover:border-accent/70"
+        >
+          <span className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/15 text-[var(--color-accent)]"><Icon name="list" /></span>
+            <span>
+              <span className="block font-semibold text-[var(--color-text)]">Riwayat Kejadian Terbaru</span>
+              <span className="block text-sm text-[var(--color-text-muted)]">Daftar sambaran, gangguan, dan derau</span>
+            </span>
+          </span>
+          <Icon name="arrow" className="h-5 w-5 shrink-0 text-[var(--color-accent)] transition group-hover:translate-x-1" />
+        </Link>
       </div>
 
     </section>

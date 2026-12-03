@@ -16,7 +16,7 @@ export function OverviewGrid({ minute, loading, nodeStatus }: OverviewGridProps)
   const unavailable = isRealtimeUnavailable(nodeStatus);
   const detail = realtimeSnapshotDetail(nodeStatus, minute?.minute_utc);
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-7">
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-2 xl:grid-cols-3">
       <MetricCard
         label="Suhu"
         value={unavailable ? null : minute?.temperature_avg}
@@ -65,7 +65,9 @@ export function OverviewGrid({ minute, loading, nodeStatus }: OverviewGridProps)
         emptyMessage={unavailable ? "Sensor offline" : undefined}
         emptyDetail={detail}
       />
-      <WindDirectionCard deg={unavailable ? null : minute?.latest_wind_dir_deg} windSpeed={unavailable ? null : minute?.wind_speed_avg} loading={loading} />
+      <div className="col-span-2 sm:col-span-3 lg:col-span-2 xl:col-span-3">
+        <WindDirectionCard deg={unavailable ? null : minute?.latest_wind_dir_deg} windSpeed={unavailable ? null : minute?.wind_speed_avg} loading={loading} />
+      </div>
     </div>
   );
 }

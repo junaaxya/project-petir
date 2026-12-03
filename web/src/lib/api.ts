@@ -29,6 +29,8 @@ export type {
 export type LightningEvent = LightningEventItem;
 export type PaginationMeta = ContractPaginationMeta;
 
+import { getAdminKey } from "./adminAuth";
+
 const BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
 
 export class ApiRequestError extends Error {
@@ -64,8 +66,18 @@ export function shouldRetryApiRequest(failureCount: number, error: unknown): boo
   return failureCount < 2;
 }
 
+// Public read endpoints validate X-API-Key against the dashboard key, so the operator key is sent only to operator/admin routes.
+const OPERATOR_PATH_PREFIXES = ["/api/system/", "/api/health/diagnostics", "/api/ingest/", "/api/siren/", "/api/admin/"];
+
+function isOperatorPath(path: string): boolean {
+  return OPERATOR_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, init);
+  const headers = new Headers(init?.headers);
+  const adminKey = isOperatorPath(path) ? getAdminKey() : null;
+  if (adminKey && !headers.has("X-API-Key")) headers.set("X-API-Key", adminKey);
+  const res = await fetch(`${BASE}${path}`, { ...init, headers });
   if (!res.ok) {
     let code = "INTERNAL";
     let message = `HTTP ${res.status}`;
@@ -147,6 +159,11 @@ export function getPowerHistory(params: PowerHistoryParams): Promise<PowerHistor
 
 export function getPowerSummary(params: Omit<PowerHistoryParams, "interval">): Promise<PowerSummaryResponse> {
   return apiFetch<PowerSummaryResponse>(`/api/power/summary?${powerRangeQuery(params)}`);
+}
+
+export async function verifyAdminAccess(key?: string): Promise<void> {
+  const headers: HeadersInit = key ? { "X-API-Key": key } : {};
+  await apiFetch<SystemSummaryResponse>("/api/system/summary?scope=important", { headers });
 }
 
 export function getPowerExportUrl(params: PowerHistoryParams): string {

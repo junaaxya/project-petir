@@ -21,65 +21,47 @@ export function HistoryFilterBar({
   onToDateChange,
 }: HistoryFilterBarProps) {
   const summary = formatDateRangeSummary(fromDate, toDate);
+  const inputCls =
+    "min-h-11 w-full min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-sm text-[var(--color-text)] outline-none transition-colors focus:border-sea";
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3 sm:p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
-            Filter waktu audit
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-blue-800 bg-blue-900/20 px-2.5 py-1 text-xs font-medium text-blue-300">
-              {preset === "custom" ? "Custom" : "Preset cepat"}
-            </span>
-            <span className="text-sm font-medium text-[var(--color-text)]">{summary}</span>
-          </div>
+    <div className="flex flex-col gap-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/80 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-muted)]">Rentang waktu</p>
+          <p className="mt-0.5 text-sm font-semibold text-[var(--color-text)]">{summary}</p>
         </div>
-        <span className="text-xs text-[var(--color-text-muted)]">Semua tanggal mengikuti WIB</span>
+        <span className="rounded-full border border-[var(--color-border)] px-2.5 py-1 text-[11px] text-[var(--color-text-muted)]">Waktu WIB</span>
       </div>
-      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-0.5">
-        {HISTORY_RANGE_OPTIONS.map((opt) => (
-          <button
-            key={opt.value}
-            type="button"
-            onClick={() => onPresetChange(opt.value)}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              preset === opt.value
-                ? "bg-blue-600 text-white"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-end">
+        <div className="grid grid-cols-5 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1" role="group" aria-label="Pilihan rentang cepat">
+          {HISTORY_RANGE_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={preset === opt.value}
+              onClick={() => onPresetChange(opt.value)}
+              className={`min-h-9 whitespace-nowrap rounded-lg px-1 text-xs font-medium transition-colors sm:text-sm ${
+                preset === opt.value
+                  ? "bg-accent font-semibold text-slate-950"
+                  : "text-[var(--color-text-muted)] hover:bg-white/5 hover:text-[var(--color-text)]"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-xs font-medium text-[var(--color-text-muted)]">Mulai</span>
+            <input type="date" value={fromDate} onChange={(event) => onFromDateChange(event.target.value)} className={inputCls} />
+          </label>
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-xs font-medium text-[var(--color-text-muted)]">Sampai</span>
+            <input type="date" value={toDate} onChange={(event) => onToDateChange(event.target.value)} className={inputCls} />
+          </label>
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
-            Mulai
-          </span>
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(event) => onFromDateChange(event.target.value)}
-            className="min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none transition-colors focus:border-blue-500"
-          />
-        </label>
-        <label className="flex min-w-0 flex-col gap-1.5">
-          <span className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">
-            Sampai
-          </span>
-          <input
-            type="date"
-            value={toDate}
-            onChange={(event) => onToDateChange(event.target.value)}
-            className="min-w-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-sm text-[var(--color-text)] outline-none transition-colors focus:border-blue-500"
-          />
-        </label>
-      </div>
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)]/30 p-3 text-xs text-[var(--color-text-muted)]">
-        Pilih rentang tanggal untuk audit riwayat atau log. Untuk melihat satu hari tertentu, isi tanggal mulai dan sampai dengan tanggal yang sama.
-      </div>
+      <p className="text-xs text-[var(--color-text-muted)]">Untuk melihat satu hari, isi tanggal mulai dan sampai dengan tanggal yang sama.</p>
     </div>
   );
 }

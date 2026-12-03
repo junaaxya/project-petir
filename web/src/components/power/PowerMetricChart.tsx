@@ -31,10 +31,10 @@ export function PowerMetricChart({
   const option = {
     aria: { enabled: true, description: `Grafik historis ${title} dalam ${unit}. Nilai tidak valid ditampilkan sebagai celah, bukan nol.` },
     animation: points.length < 500,
-    grid: { top: 24, right: 8, bottom: 52, left: 8, containLabel: true },
-    tooltip: { trigger: "axis", backgroundColor: "#1a1d27", borderColor: "#2a2d3a", textStyle: { color: "#e2e8f0", fontSize: 12 } },
-    xAxis: { type: "category", data: labels, axisLabel: { color: "#94a3b8", fontSize: 10, rotate: 35, hideOverlap: true }, axisLine: { lineStyle: { color: "#2a2d3a" } } },
-    yAxis: { type: "value", axisLabel: { color: "#94a3b8", fontSize: 9 }, splitLine: { lineStyle: { color: "#2a2d3a" } } },
+    grid: { top: 24, right: 8, bottom: 8, left: 8, containLabel: true },
+    tooltip: { trigger: "axis", backgroundColor: "#1a1d27", borderColor: "#1c3550", textStyle: { color: "#e2e8f0", fontSize: 12 } },
+    xAxis: { type: "category", data: labels, axisLabel: { color: "#8fa6bc", fontSize: 10, rotate: 0, hideOverlap: true, margin: 10 }, axisLine: { lineStyle: { color: "#1c3550" } } },
+    yAxis: { type: "value", axisLabel: { color: "#8fa6bc", fontSize: 9 }, splitLine: { lineStyle: { color: "#1c3550" } } },
     series: [{ name: `${title} (${unit})`, type: "line", data: values, symbol: "none", connectNulls: false, sampling: "lttb", lineStyle: { color, width: 2 } }],
   };
   return <Card><div className="mb-2"><p className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">{title}</p><p className="text-xs text-[var(--color-text-muted)]">{unit}</p></div><ReactECharts option={option} style={{ height: "clamp(220px, 58vw, 280px)" }} notMerge /></Card>;

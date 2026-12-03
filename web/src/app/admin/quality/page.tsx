@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/common/PageHeader";
 import { Suspense, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQualityEvents } from "@/hooks/useQualityEvents";
@@ -75,11 +76,13 @@ function QualityPageContent() {
   const summary = data?.summary ?? null;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <h1 className="text-lg font-semibold text-[var(--color-text)]">Kualitas Data</h1>
-        <NodeSelect value={node} onChange={(value) => setQuery({ node: value || null, page: "1" })} />
-      </div>
+    <div className="flex flex-col gap-6 sm:gap-8">
+      <PageHeader
+        eyebrow="Panel admin"
+        title="Kualitas Data"
+        description="Distribusi kualitas data cuaca per menit dan alasan data ditandai."
+        actions={<NodeSelect value={node} onChange={(value) => setQuery({ node: value || null, page: "1" })} />}
+      />
 
       <HistoryFilterBar
         preset={rangePreset}

@@ -6,7 +6,8 @@ import { EmptyState } from "@/components/common/EmptyState";
 
 function fmtTs(ts: string | null): string {
   if (!ts) return "—";
-  return new Date(ts).toLocaleString([], {
+  return new Date(ts).toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -47,7 +48,7 @@ export function LastEventCard({ minute, loading, offlineDetail }: LastEventCardP
           {offlineDetail && (
             <p className="mb-3 text-xs text-[var(--color-text-muted)]">{offlineDetail}</p>
           )}
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
             <div>
               <dt className="text-xs text-[var(--color-text-muted)]">Waktu</dt>
               <dd className="mt-0.5 text-sm font-medium text-[var(--color-text)]">

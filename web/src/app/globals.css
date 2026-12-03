@@ -1,24 +1,74 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --color-fresh: #16a34a;
-  --color-stale: #d97706;
-  --color-offline: #dc2626;
-  --color-nodata: #6b7280;
-  --color-bg: #0f1117;
-  --color-surface: #1a1d27;
-  --color-border: #2a2d3a;
-  --color-text: #e2e8f0;
-  --color-text-muted: #94a3b8;
+  --color-fresh: #22c55e;
+  --color-stale: #f59e0b;
+  --color-offline: #ef4444;
+  --color-nodata: #64748b;
+  --color-bg: #061321;
+  --color-surface: #0c1f33;
+  --color-surface-muted: #12293f;
+  --color-border: #1c3550;
+  --color-text: #e8f0f7;
+  --color-text-muted: #8fa6bc;
+  --color-accent: #fbbf24;
+  --color-sea: #38bdf8;
 }
 
 body {
   background-color: var(--color-bg);
+  background-image:
+    radial-gradient(1200px 600px at 85% -10%, rgba(56, 189, 248, 0.08), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, rgba(251, 191, 36, 0.05), transparent 60%);
+  background-attachment: fixed;
   color: var(--color-text);
-  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-sea);
+  outline-offset: 2px;
+}
+
+@keyframes petir-flash {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.animate-petir-flash {
+  animation: petir-flash 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-petir-flash, .animate-ping, .animate-pulse { animation: none; }
+}
+
+@layer base {
+  select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238fa6bc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+    padding-right: 2.25rem !important;
+    color-scheme: dark;
+  }
+
+  option {
+    background-color: #0c1f33;
+    color: #e8f0f7;
+  }
+
+  input,
+  textarea {
+    color-scheme: dark;
+  }
 }

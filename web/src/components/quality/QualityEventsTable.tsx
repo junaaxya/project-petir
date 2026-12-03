@@ -134,7 +134,7 @@ export function QualityEventsTable({
               onClick={() => onFilterChange(opt.value)}
               className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                 filter === opt.value
-                  ? "bg-blue-600 text-white"
+                  ? "bg-accent font-semibold text-slate-950"
                   : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
               }`}
             >

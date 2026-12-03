@@ -1,5 +1,6 @@
 "use client";
 
+import { streamNameLabel } from "@/lib/uiLabels";
 import type { HealthStream } from "@/lib/types";
 import { StatusDot } from "@/components/common/StatusDot";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -16,18 +17,13 @@ function fmtAge(seconds: number | null): string {
 
 function fmtTs(ts: string | null): string {
   if (!ts) return "—";
-  return new Date(ts).toLocaleString([], {
+  return new Date(ts).toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta",
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function streamLabel(stream: string): string {
-  if (stream === "weather") return "Cuaca";
-  if (stream === "lightning") return "Petir";
-  return stream;
 }
 
 interface FreshnessTableProps {
@@ -78,7 +74,7 @@ export function FreshnessTable({ streams, loading }: FreshnessTableProps) {
                 >
                   <td className="py-2">
                     <div className="font-mono text-xs text-[var(--color-text)]">
-                      {streamLabel(stream.stream)}
+                      {streamNameLabel(stream.stream)}
                     </div>
                   </td>
                   <td className="py-2 text-[var(--color-text)]">{fmtTs(stream.updated_at_utc)}</td>
