@@ -544,19 +544,6 @@ export interface SirenAuditHistoryResponse {
   meta: PaginationMeta;
 }
 
-export interface CreateSirenAuditPayload {
-  nodeId: string;
-  requestedBy: string;
-  durationSec: number;
-  repeats: number;
-  gapSec: number;
-  reason: string;
-}
-
-export interface CreateSirenAuditResponse extends SirenAuditHistoryItem {
-  command: SirenAuditCommandPayload;
-}
-
 export function getSirenAuditOptions(): Promise<SirenAuditOptionsResponse> {
   return apiFetch<SirenAuditOptionsResponse>("/api/siren/audit-test/options");
 }
@@ -576,14 +563,4 @@ export function getSirenAuditHistory(params: SirenAuditHistoryParams): Promise<S
   if (params.page_size != null) p.set("page_size", String(params.page_size));
   const qs = p.toString();
   return apiFetch<SirenAuditHistoryResponse>(`/api/siren/audit-test/history${qs ? `?${qs}` : ""}`);
-}
-
-export function createSirenAuditRequest(payload: CreateSirenAuditPayload): Promise<CreateSirenAuditResponse> {
-  return apiFetch<CreateSirenAuditResponse>("/api/siren/audit-test", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
 }
