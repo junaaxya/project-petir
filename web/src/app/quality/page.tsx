@@ -4,6 +4,7 @@ import { Suspense, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQualityEvents } from "@/hooks/useQualityEvents";
 import { NodeSelect } from "@/components/common/NodeSelect";
+import { DEFAULT_NODE_ID } from "@/lib/station";
 import { HistoryFilterBar } from "@/components/common/HistoryFilterBar";
 import { QualityEventsTable } from "@/components/quality/QualityEventsTable";
 import { QualityDistribution } from "@/components/quality/QualityDistribution";
@@ -24,7 +25,7 @@ function QualityPageContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const node = searchParams.get("node") ?? "";
+  const node = searchParams.get("node") ?? DEFAULT_NODE_ID;
   const rangePreset = parseHistoryRangePreset(searchParams.get("range"));
   const page = parsePositiveInt(searchParams.get("page"), 1);
   const status = (searchParams.get("status") as QualityStatus | "all" | null) ?? "all";

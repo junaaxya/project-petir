@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useWeatherHistory } from "@/hooks/useWeatherHistory";
 import { NodeSelect } from "@/components/common/NodeSelect";
+import { DEFAULT_NODE_ID } from "@/lib/station";
 import { HistoryFilterBar } from "@/components/common/HistoryFilterBar";
 import { IntervalSelector } from "@/components/weather/IntervalSelector";
 import { TemperatureBandChart } from "@/components/weather/TemperatureBandChart";
@@ -33,7 +34,7 @@ function WeatherPageContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const node = searchParams.get("node") ?? "";
+  const node = searchParams.get("node") ?? DEFAULT_NODE_ID;
   const rangePreset = parseHistoryRangePreset(searchParams.get("range"));
   const intervalParam = searchParams.get("interval");
   const interval: Interval =

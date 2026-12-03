@@ -1,0 +1,1 @@
+export const DEFAULT_NODE_ID = "petir2-nelayan-01";

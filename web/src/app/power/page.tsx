@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/common/Card";
 import { HistoryFilterBar } from "@/components/common/HistoryFilterBar";
 import { NodeSelect } from "@/components/common/NodeSelect";
+import { DEFAULT_NODE_ID } from "@/lib/station";
 import { QueryErrorState } from "@/components/common/QueryState";
 import { PowerMetricChart } from "@/components/power/PowerMetricChart";
 import { usePowerLatest } from "@/hooks/usePowerLatest";
@@ -51,7 +52,7 @@ function PowerPageContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const node = searchParams.get("node") ?? "";
+  const node = searchParams.get("node") ?? DEFAULT_NODE_ID;
   const preset = parseHistoryRangePreset(searchParams.get("range"));
   const intervalParam = searchParams.get("interval");
   const interval: Interval = intervalParam === "1m" || intervalParam === "5m" || intervalParam === "15m" || intervalParam === "1h" ? intervalParam : "5m";

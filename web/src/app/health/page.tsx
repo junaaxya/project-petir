@@ -6,6 +6,7 @@ import { useHealth, useHealthDiagnostics } from "@/hooks/useHealth";
 import { useSystemEvents } from "@/hooks/useSystemEvents";
 import { useIngestRuns } from "@/hooks/useIngestRuns";
 import { NodeSelect } from "@/components/common/NodeSelect";
+import { DEFAULT_NODE_ID } from "@/lib/station";
 import { Badge } from "@/components/common/Badge";
 import { HistoryFilterBar } from "@/components/common/HistoryFilterBar";
 import { FreshnessTable } from "@/components/health/FreshnessTable";
@@ -41,7 +42,7 @@ function HealthPageContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const node = searchParams.get("node") ?? "";
+  const node = searchParams.get("node") ?? DEFAULT_NODE_ID;
   const operatorMode = searchParams.get("operator") === "1";
   const rangePreset = parseHistoryRangePreset(searchParams.get("range"));
   const statusPage = parsePositiveInt(searchParams.get("status_page"), 1);

@@ -15,6 +15,7 @@ import type { NodeStatus } from "@/lib/types";
 import { LightningEventsTable } from "@/components/lightning/LightningEventsTable";
 import { EmptyState } from "@/components/common/EmptyState";
 import { QueryErrorState } from "@/components/common/QueryState";
+import { DEFAULT_NODE_ID } from "@/lib/station";
 
 function formatWeatherSource(val?: string | null): string {
   if (!val) return "—";
@@ -90,7 +91,7 @@ function getWeatherFreshness(nodeStatus: NodeStatus | null | undefined, isoTs?: 
 }
 
 export default function OverviewPage() {
-  const [node, setNode] = useState<string>("");
+  const [node, setNode] = useState<string>(DEFAULT_NODE_ID);
 
   const nodeParam = node || undefined;
 

@@ -29,13 +29,14 @@ import {
 import { isRealtimeUnavailable, realtimeSnapshotDetail } from "@/lib/realtime";
 import { lightningStatusLabel, nodeStatusLabel } from "@/lib/uiLabels";
 import { exportLightningEvents } from "@/lib/api";
+import { DEFAULT_NODE_ID } from "@/lib/station";
 
 function LightningPageContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const node = searchParams.get("node") ?? "";
+  const node = searchParams.get("node") ?? DEFAULT_NODE_ID;
   const rangePreset = parseHistoryRangePreset(searchParams.get("range"));
   const page = parsePositiveInt(searchParams.get("page"), 1);
 

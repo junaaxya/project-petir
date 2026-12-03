@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { NodeSelect } from "@/components/common/NodeSelect";
 import { SirenAuditPanel } from "@/components/overview/SirenAuditPanel";
+import { DEFAULT_NODE_ID } from "@/lib/station";
 
 export default function AdminSirenPage() {
-  const [node, setNode] = useState<string>("");
+  const [node, setNode] = useState<string>(DEFAULT_NODE_ID);
   const nodeParam = node || undefined;
 
   return (
