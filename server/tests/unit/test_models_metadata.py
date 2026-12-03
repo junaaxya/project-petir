@@ -24,6 +24,12 @@ ALL_TABLES = (
     "forecast_results",
     "siren_audit_requests",
     "siren_audit_status_updates",
+    "warning_audio",
+    "warning_presets",
+    "warning_activations",
+    "warning_activation_timeline",
+    "warning_device_status",
+    "warning_auto_settings",
 ) + DATA_TABLES
 
 

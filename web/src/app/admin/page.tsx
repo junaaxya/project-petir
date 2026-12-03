@@ -32,7 +32,7 @@ export default function AdminDashboardPage() {
     <div className="flex flex-col gap-8">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-accent)]">Panel admin</p>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-text)] sm:text-3xl">Dashboard Operator</h1>
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--color-text)] sm:text-3xl">Dashboard Administrator</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--color-text-muted)]">Ringkasan teknis stasiun {nodeLabel(DEFAULT_NODE_ID)}. Buka setiap modul untuk detail, riwayat, dan ekspor data.</p>
       </div>
 

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://petir.local/contracts/warning.json",
+  "title": "PETIR warning system contract",
+  "$defs": {
+    "activationCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeId", "mode", "volume", "reason"],
+      "properties": {
+        "nodeId": {"type": "string", "minLength": 1},
+        "mode": {"enum": ["siren", "speaker", "both"]},
+        "sirenDurationSec": {"type": ["integer", "null"], "minimum": 1, "maximum": 60},
+        "audioId": {"type": ["string", "null"]},
+        "presetId": {"type": ["string", "null"]},
+        "volume": {"type": "integer", "minimum": 0, "maximum": 100},
+        "reason": {"type": "string", "minLength": 1, "maxLength": 500}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"mode": {"enum": ["siren", "both"]}}, "required": ["mode"]},
+          "then": {"required": ["sirenDurationSec"], "properties": {"sirenDurationSec": {"type": "integer"}}}
+        },
+        {
+          "if": {"properties": {"mode": {"enum": ["speaker", "both"]}}, "required": ["mode"]},
+          "then": {"anyOf": [{"required": ["audioId"], "properties": {"audioId": {"type": "string", "minLength": 1}}}, {"required": ["presetId"], "properties": {"presetId": {"type": "string", "minLength": 1}}}]}
+        }
+      ]
+    },
+    "activationTimelineItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "message", "reportedAt", "reportedBy", "details"],
+      "properties": {
+        "status": {"enum": ["queued", "acknowledged", "executing", "success", "failed", "stopped", "dry_run"]},
+        "message": {"type": ["string", "null"]},
+        "reportedAt": {"type": "string", "format": "date-time"},
+        "reportedBy": {"type": ["string", "null"]},
+        "details": {"type": ["object", "null"]}
+      }
+    },
+    "activationItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "nodeId", "mode", "source", "sirenDurationSec", "audioId", "presetId", "volume", "reason", "trigger", "result", "requestedBy", "requestedAt", "updatedAt", "cooldownUntil", "stopRequestedAt", "timeline"],
+      "properties": {
+        "id": {"type": "string"},
+        "nodeId": {"type": "string"},
+        "mode": {"enum": ["siren", "speaker", "both"]},
+        "source": {"enum": ["manual", "automatic", "shadow"]},
+        "sirenDurationSec": {"type": ["integer", "null"], "minimum": 1, "maximum": 60},
+        "audioId": {"type": ["string", "null"]},
+        "presetId": {"type": ["string", "null"]},
+        "volume": {"type": "integer", "minimum": 0, "maximum": 100},
+        "reason": {"type": "string"},
+        "trigger": {"type": ["object", "null"]},
+        "result": {"enum": ["queued", "acknowledged", "executing", "success", "failed", "stopped", "dry_run"]},
+        "requestedBy": {"type": "string"},
+        "requestedAt": {"type": "string", "format": "date-time"},
+        "updatedAt": {"type": "string", "format": "date-time"},
+        "cooldownUntil": {"type": "string", "format": "date-time"},
+        "stopRequestedAt": {"type": ["string", "null"], "format": "date-time"},
+        "timeline": {"type": "array", "items": {"$ref": "#/$defs/activationTimelineItem"}}
+      }
+    },
+    "deviceItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["health", "detail", "updatedAt"],
+      "properties": {
+        "health": {"enum": ["ready", "active", "fault", "unknown"]},
+        "detail": {"type": ["string", "null"]},
+        "updatedAt": {"type": ["string", "null"], "format": "date-time"}
+      }
+    },
+    "audioItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "category", "fileName", "format", "sizeBytes", "durationSec", "uploadedAt", "active", "sha256"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string", "minLength": 1},
+        "category": {"enum": ["opening", "danger", "test", "closing", "announcement"]},
+        "fileName": {"type": "string"},
+        "format": {"enum": ["wav", "mp3"]},
+        "sizeBytes": {"type": "integer", "minimum": 1, "maximum": 10485760},
+        "durationSec": {"type": "number", "exclusiveMinimum": 0, "maximum": 180},
+        "uploadedAt": {"type": "string", "format": "date-time"},
+        "active": {"type": "boolean"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "presetStep": {
+      "oneOf": [
+        {"type": "object", "additionalProperties": false, "required": ["kind", "state"], "properties": {"kind": {"const": "fort"}, "state": {"enum": ["on", "off"]}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "audioId", "durationSec"], "properties": {"kind": {"const": "audio"}, "audioId": {"type": "string", "minLength": 1}, "durationSec": {"type": ["integer", "null"], "minimum": 1, "maximum": 180}}},
+        {"type": "object", "additionalProperties": false, "required": ["kind", "durationSec"], "properties": {"kind": {"const": "pause"}, "durationSec": {"type": "integer", "minimum": 1, "maximum": 180}}}
+      ]
+    },
+    "presetUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "volume", "fortMode", "steps"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "volume": {"type": "integer", "minimum": 0, "maximum": 100},
+        "fortMode": {"enum": ["whole_sequence", "alarm_only", "off"]},
+        "steps": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"$ref": "#/$defs/presetStep"}}
+      }
+    },
+    "autoSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "shadowMode", "radiusKm", "cooldownMin", "volume", "presetId", "validationStatus"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "shadowMode": {"type": "boolean"},
+        "radiusKm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
+        "cooldownMin": {"type": "integer", "minimum": 1, "maximum": 1440},
+        "volume": {"type": "integer", "minimum": 0, "maximum": 100},
+        "presetId": {"type": ["string", "null"]},
+        "validationStatus": {"enum": ["pending", "validated", "rejected"]}
+      }
+    },
+    "commandStatusCallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestId", "nodeId", "status"],
+      "properties": {
+        "requestId": {"type": "string", "minLength": 1},
+        "nodeId": {"type": "string", "minLength": 1},
+        "status": {"enum": ["queued", "acknowledged", "executing", "success", "failed", "stopped", "dry_run"]},
+        "message": {"type": ["string", "null"]},
+        "details": {"type": ["object", "null"]},
+        "reportedAt": {"type": ["string", "null"], "format": "date-time"}
+      }
+    }
+  }
+}

@@ -17,7 +17,7 @@ function safeNext(value: string | null): string {
 function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiRequestError) {
     if (error.status === 401) return "Kunci akses tidak valid. Periksa kembali lalu coba lagi.";
-    if (error.status === 403) return "Akun ini tidak memiliki izin admin atau operator.";
+    if (error.status === 403) return "Kunci ini tidak memiliki izin Administrator.";
     if (error.status === 503) return "Layanan akses admin sedang tidak tersedia di server.";
     return `Server menolak permintaan (HTTP ${error.status}).`;
   }
@@ -54,7 +54,7 @@ function LoginForm() {
         <Image src="/petir2/station-harbor.jpg" alt="Ilustrasi stasiun PETIR di dermaga nelayan" fill priority sizes="55vw" className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-bg)] via-[var(--color-bg)]/40 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-12">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-accent)]">Panel operator</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-accent)]">Panel Administrator</p>
           <p className="mt-3 max-w-md text-3xl font-bold leading-tight text-white">Kelola kesehatan stasiun, daya, dan kualitas data dari satu tempat.</p>
         </div>
       </div>
@@ -67,7 +67,7 @@ function LoginForm() {
           </span>
           <h1 className="mt-6 text-2xl font-bold tracking-tight text-[var(--color-text)]">Masuk Admin</h1>
           <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">
-            Gunakan kunci akses operator yang diberikan pengelola stasiun. Kunci hanya disimpan selama tab ini terbuka.
+            Gunakan kunci akses Administrator yang diberikan pengelola stasiun. Kunci hanya disimpan selama tab ini terbuka.
           </p>
 
           <form onSubmit={submit} className="mt-8 flex flex-col gap-4" noValidate>

@@ -2,7 +2,7 @@
 // Mirrors ../schema/*.json. Consumed by the Next.js dashboard (web/) for both
 // the ingest envelope shape and the read-path API response types.
 
-export const CONTRACT_VERSION = "2.3.0";
+export const CONTRACT_VERSION = "2.4.0";
 
 export type TableName =
   | "weather_samples"
@@ -465,6 +465,136 @@ export interface PowerSummaryResponse {
     power_w: PowerMetricSummary;
   };
   energy_wh: { first: number | null; last: number | null; consumed: number | null };
+}
+
+export type WarningMode = "siren" | "speaker" | "both";
+export type WarningSource = "manual" | "automatic" | "shadow";
+export type WarningResult = "queued" | "acknowledged" | "executing" | "success" | "failed" | "stopped" | "dry_run";
+export type WarningDeviceHealth = "ready" | "active" | "fault" | "unknown";
+export type WarningAudioCategory = "opening" | "danger" | "test" | "closing" | "announcement";
+export type WarningAudioFormat = "wav" | "mp3";
+export type WarningValidationStatus = "pending" | "validated" | "rejected";
+export type WarningFortMode = "whole_sequence" | "alarm_only" | "off";
+
+export interface WarningActivationCreate {
+  nodeId: string;
+  mode: WarningMode;
+  sirenDurationSec?: number | null;
+  audioId?: string | null;
+  presetId?: string | null;
+  volume: number;
+  reason: string;
+}
+
+export interface WarningActivationTimelineItem {
+  status: WarningResult;
+  message: string | null;
+  reportedAt: string;
+  reportedBy: string | null;
+  details: Record<string, unknown> | null;
+}
+
+export interface WarningActivationItem {
+  id: string;
+  nodeId: string;
+  mode: WarningMode;
+  source: WarningSource;
+  sirenDurationSec: number | null;
+  audioId: string | null;
+  presetId: string | null;
+  volume: number;
+  reason: string;
+  trigger: Record<string, unknown> | null;
+  result: WarningResult;
+  requestedBy: string;
+  requestedAt: string;
+  updatedAt: string;
+  cooldownUntil: string;
+  stopRequestedAt: string | null;
+  timeline: WarningActivationTimelineItem[];
+}
+
+export interface WarningActivationList {
+  items: WarningActivationItem[];
+  meta: Record<string, number | boolean>;
+}
+
+export interface WarningDeviceItem {
+  health: WarningDeviceHealth;
+  detail: string | null;
+  updatedAt: string | null;
+}
+
+export interface WarningDevicesResponse {
+  nodeId: string;
+  relay: WarningDeviceItem;
+  fort: WarningDeviceItem;
+  speaker: WarningDeviceItem;
+  soundcard: WarningDeviceItem;
+  as3935: WarningDeviceItem;
+}
+
+export interface WarningAudioItem {
+  id: string;
+  name: string;
+  category: WarningAudioCategory;
+  fileName: string;
+  format: WarningAudioFormat;
+  sizeBytes: number;
+  durationSec: number;
+  uploadedAt: string;
+  active: boolean;
+  sha256: string;
+}
+
+export interface WarningAudioPatch {
+  name?: string | null;
+  active?: boolean | null;
+}
+
+export type WarningPresetStep =
+  | { kind: "fort"; state: "on" | "off" }
+  | { kind: "audio"; audioId: string; durationSec: number | null }
+  | { kind: "pause"; durationSec: number };
+
+export interface WarningPresetUpdate {
+  name: string;
+  volume: number;
+  fortMode: WarningFortMode;
+  steps: WarningPresetStep[];
+}
+
+export interface WarningPresetItem extends WarningPresetUpdate {
+  id: string;
+  active: boolean;
+  updatedAt: string;
+}
+
+export interface WarningAutoSettings {
+  enabled: boolean;
+  shadowMode: boolean;
+  radiusKm: number;
+  cooldownMin: number;
+  volume: number;
+  presetId: string | null;
+  validationStatus: WarningValidationStatus;
+}
+
+export interface WarningCommandItem {
+  requestId: string;
+  nodeId: string;
+  status: WarningResult;
+  command: Record<string, unknown>;
+  cooldownUntil: string;
+}
+
+export interface WarningCommandStatusCallback {
+  requestId: string;
+  nodeId: string;
+  status: WarningResult;
+  message?: string | null;
+  details?: Record<string, unknown> | null;
+  reportedAt?: string | null;
 }
 
 export { QUERY_CONTRACT_EXAMPLES } from "./query.examples";

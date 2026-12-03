@@ -43,7 +43,7 @@ def test_contract_22_old_edge_still_ingests(client):
     }
     response = client.post("/api/ingest/sync-batch", json=payload, headers=auth_headers())
     assert response.status_code == 200
-    assert response.json()["server_contract_version"] == "2.3.0"
+    assert response.json()["server_contract_version"] == "2.4.0"
 
 
 def test_power_append_ingest_is_idempotent(client, session):

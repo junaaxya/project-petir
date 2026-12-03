@@ -47,8 +47,23 @@ from .query import (
     LightningEventsResponse,
     PaginationMeta,
 )
+from .warning import (
+    WarningActivationCreate,
+    WarningActivationItem,
+    WarningActivationList,
+    WarningActivationTimelineItem,
+    WarningAudioItem,
+    WarningAudioPatch,
+    WarningAutoSettings,
+    WarningCommandItem,
+    WarningCommandStatusCallback,
+    WarningDeviceItem,
+    WarningDevicesResponse,
+    WarningPresetItem,
+    WarningPresetUpdate,
+)
 
-CONTRACT_VERSION = "2.3.0"
+CONTRACT_VERSION = "2.4.0"
 
 __all__ = [
     "CONTRACT_VERSION",
@@ -86,4 +101,17 @@ __all__ = [
     "LightningEventsExportResponse",
     "LightningEventsResponse",
     "PaginationMeta",
+    "WarningActivationCreate",
+    "WarningActivationItem",
+    "WarningActivationList",
+    "WarningActivationTimelineItem",
+    "WarningAudioItem",
+    "WarningAudioPatch",
+    "WarningAutoSettings",
+    "WarningCommandItem",
+    "WarningCommandStatusCallback",
+    "WarningDeviceItem",
+    "WarningDevicesResponse",
+    "WarningPresetItem",
+    "WarningPresetUpdate",
 ]

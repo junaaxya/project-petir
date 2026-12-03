@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     siren_audit_enabled: bool = False
     siren_audit_cooldown_seconds: int = 60
     siren_audit_operators_json: str = ""
+    warning_audio_dir: str = "/app/warning-audio"
+    warning_default_cooldown_min: int = 10
 
     rate_limit_per_node: int = 120
     rate_limit_window_seconds: int = 60

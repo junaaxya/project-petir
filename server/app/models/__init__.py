@@ -8,6 +8,14 @@ from app.models.ops import SystemEvent, WeatherQualityEvent
 from app.models.power import PowerMinuteSummary, PowerSample
 from app.models.registry import EdgeNode, SyncCursor, SyncRun
 from app.models.siren import SirenAuditRequest, SirenAuditStatusUpdate
+from app.models.warning import (
+    WarningActivation,
+    WarningActivationTimeline,
+    WarningAudio,
+    WarningAutoSetting,
+    WarningDeviceStatus,
+    WarningPreset,
+)
 from app.models.weather import WeatherMinuteSummary, WeatherSample
 
 __all__ = [
@@ -28,4 +36,10 @@ __all__ = [
     "ForecastResult",
     "SirenAuditRequest",
     "SirenAuditStatusUpdate",
+    "WarningActivation",
+    "WarningActivationTimeline",
+    "WarningAudio",
+    "WarningAutoSetting",
+    "WarningDeviceStatus",
+    "WarningPreset",
 ]
