@@ -4,7 +4,7 @@ import { VoiceGeneratorPanel } from "@/components/warning/VoiceGeneratorPanel";
 import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/common/Icon";
-import { SirenAuditPanel } from "@/components/overview/SirenAuditPanel";
+
 import { ActivationHistoryPanel } from "@/components/warning/ActivationHistoryPanel";
 import { AudioLibraryPanel } from "@/components/warning/AudioLibraryPanel";
 import { AutoAlertPanel } from "@/components/warning/AutoAlertPanel";
@@ -70,18 +70,7 @@ function WarningSystemContent() {
         {tab === "audio" ? <><VoiceGeneratorPanel /><AudioLibraryPanel /></> : null}
         {tab === "sequence" ? <SequencePanel /> : null}
         {tab === "auto" ? <AutoAlertPanel /> : null}
-        {tab === "history" ? (
-          <>
-            <ActivationHistoryPanel />
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold text-[var(--color-text)]">Uji audit sirine (backend)</h2>
-                <IntegrationBadge kind="readonly" />
-              </div>
-              <SirenAuditPanel node={DEFAULT_NODE_ID} />
-            </div>
-          </>
-        ) : null}
+        {tab === "history" ? <ActivationHistoryPanel /> : null}
       </div>
     </div>
   );

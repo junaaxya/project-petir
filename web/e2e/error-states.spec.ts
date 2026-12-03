@@ -134,6 +134,21 @@ test.describe("protected query states", () => {
     await expect(page.getByText("Belum ada audit sirine")).toHaveCount(0);
   });
 
+  test("keeps the warning UI simulation-only without physical siren controls", async ({ page }) => {
+    const auditWrites: string[] = [];
+    await page.route("**/api/**", async (route) => {
+      const request = route.request();
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/api/siren/audit-test") {
+        auditWrites.push(request.url());
+      }
+      await fulfillEmptyApi(route);
+    });
+    await page.goto("/admin/siren?tab=history");
+    await expect(page.getByRole("button", { name: "Kirim test sirine" })).toHaveCount(0);
+    await expect(page.getByText("Uji audit sirine (backend)")).toHaveCount(0);
+    expect(auditWrites).toHaveLength(0);
+  });
+
   test("keeps genuine HTTP 200 empty data as empty-state", async ({ page }) => {
     await page.route("**/api/**", fulfillEmptyApi);
     await page.goto("/admin/health");
