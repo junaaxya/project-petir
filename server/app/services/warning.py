@@ -734,6 +734,14 @@ def get_auto_settings(session: Session, node_id: str) -> dict[str, Any]:
 def put_auto_settings(
     session: Session, node_id: str, body: WarningAutoSettings
 ) -> dict[str, Any]:
+    if not settings.warning_commands_enabled and (
+        body.enabled or not body.shadow_mode
+    ):
+        raise warning_error(
+            503,
+            "WARNING_COMMANDS_DISABLED",
+            "auto-settings live dinonaktifkan sampai izin uji fisik diberikan",
+        )
     require_node(session, node_id)
     row = session.get(WarningAutoSetting, node_id)
     if body.enabled and (
