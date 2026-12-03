@@ -42,7 +42,7 @@ function HealthPageContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const node = searchParams.get("node") ?? DEFAULT_NODE_ID;
+  const node = searchParams.get("node") || DEFAULT_NODE_ID;
   const operatorMode = searchParams.get("operator") === "1";
   const rangePreset = parseHistoryRangePreset(searchParams.get("range"));
   const statusPage = parsePositiveInt(searchParams.get("status_page"), 1);

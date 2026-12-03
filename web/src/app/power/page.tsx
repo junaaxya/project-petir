@@ -52,7 +52,7 @@ function PowerPageContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const node = searchParams.get("node") ?? DEFAULT_NODE_ID;
+  const node = searchParams.get("node") || DEFAULT_NODE_ID;
   const preset = parseHistoryRangePreset(searchParams.get("range"));
   const intervalParam = searchParams.get("interval");
   const interval: Interval = intervalParam === "1m" || intervalParam === "5m" || intervalParam === "15m" || intervalParam === "1h" ? intervalParam : "5m";

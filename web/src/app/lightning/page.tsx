@@ -36,7 +36,7 @@ function LightningPageContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const node = searchParams.get("node") ?? DEFAULT_NODE_ID;
+  const node = searchParams.get("node") || DEFAULT_NODE_ID;
   const rangePreset = parseHistoryRangePreset(searchParams.get("range"));
   const page = parsePositiveInt(searchParams.get("page"), 1);
 

@@ -25,7 +25,7 @@ function QualityPageContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const node = searchParams.get("node") ?? DEFAULT_NODE_ID;
+  const node = searchParams.get("node") || DEFAULT_NODE_ID;
   const rangePreset = parseHistoryRangePreset(searchParams.get("range"));
   const page = parsePositiveInt(searchParams.get("page"), 1);
   const status = (searchParams.get("status") as QualityStatus | "all" | null) ?? "all";

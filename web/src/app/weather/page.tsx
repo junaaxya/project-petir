@@ -34,7 +34,7 @@ function WeatherPageContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const node = searchParams.get("node") ?? DEFAULT_NODE_ID;
+  const node = searchParams.get("node") || DEFAULT_NODE_ID;
   const rangePreset = parseHistoryRangePreset(searchParams.get("range"));
   const intervalParam = searchParams.get("interval");
   const interval: Interval =
