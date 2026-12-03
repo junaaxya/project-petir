@@ -59,6 +59,15 @@ def warning_error(
     )
 
 
+def require_warning_commands_enabled() -> None:
+    if not settings.warning_commands_enabled:
+        raise warning_error(
+            503,
+            "WARNING_COMMANDS_DISABLED",
+            "command peringatan dinonaktifkan sampai izin uji fisik diberikan",
+        )
+
+
 def require_node(
     session: Session, node_id: str, *, require_online: bool = False
 ) -> EdgeNode:
@@ -210,6 +219,7 @@ def _resolve_preset(session: Session, value: str | None) -> str | None:
 def create_activation(
     session: Session, body: WarningActivationCreate, *, requested_by: str
 ) -> dict[str, Any]:
+    require_warning_commands_enabled()
     require_node(session, body.node_id, require_online=True)
     current = now_utc()
     _ensure_cooldown_clear(session, body.node_id, current)
@@ -334,6 +344,7 @@ def list_activations(
 def stop_activation(
     session: Session, activation_id: str, *, requested_by: str
 ) -> dict[str, Any]:
+    require_warning_commands_enabled()
     try:
         parsed = uuid.UUID(activation_id)
     except ValueError as exc:
@@ -374,6 +385,8 @@ def stop_activation(
 def pending_commands(
     session: Session, node_id: str, limit: int
 ) -> list[dict[str, Any]]:
+    if not settings.warning_commands_enabled:
+        return []
     rows = (
         session.execute(
             select(WarningActivation)
@@ -410,6 +423,7 @@ def apply_command_status(
     authenticated_node: EdgeNode,
     body: WarningCommandStatusCallback,
 ) -> dict[str, Any]:
+    require_warning_commands_enabled()
     if body.node_id != authenticated_node.node_id:
         raise warning_error(
             403, "WARNING_NODE_BINDING_MISMATCH", "nodeId tidak cocok dengan token"

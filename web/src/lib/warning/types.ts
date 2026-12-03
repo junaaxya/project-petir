@@ -1,17 +1,35 @@
-export type ActivationMode = "siren" | "speaker" | "both";
+import type {
+  WarningActivationItem,
+  WarningAudioCategory,
+  WarningAudioFormat,
+  WarningAutoSettings,
+  WarningDeviceHealth,
+  WarningFortMode,
+  WarningMode,
+  WarningResult,
+  WarningSource,
+  WarningValidationStatus,
+} from "@contracts";
 
-export type AudioCategory = "opening" | "danger" | "test" | "closing" | "announcement";
+export type ActivationMode = WarningMode;
+export type AudioCategory = WarningAudioCategory;
+export type FortMode = WarningFortMode;
+export type ActivationSource = WarningSource;
+export type ActivationResult = WarningResult;
+export type DeviceHealth = WarningDeviceHealth;
+export type ValidationStatus = WarningValidationStatus;
 
 export interface AudioAsset {
   id: string;
   name: string;
   category: AudioCategory;
   fileName: string;
-  format: "wav" | "mp3";
+  format: WarningAudioFormat;
   sizeBytes: number;
   durationSec: number | null;
   uploadedAt: string;
   active: boolean;
+  sha256: string;
   src: string | null;
 }
 
@@ -20,47 +38,24 @@ export type SequenceStep =
   | { id: string; kind: "audio"; audioId: string | null; durationSec: number | null }
   | { id: string; kind: "pause"; durationSec: number };
 
-export type FortMode = "whole_sequence" | "alarm_only" | "off";
-
 export interface WarningPreset {
   id: string;
   name: string;
-  purpose: "lightning" | "test" | "announcement";
-  description: string;
   volume: number;
   fortMode: FortMode;
   steps: SequenceStep[];
+  active: boolean;
+  updatedAt: string;
+  description?: string;
 }
 
-export interface AutoAlertSettings {
-  enabled: boolean;
-  shadowMode: boolean;
-  radiusKm: number;
-  cooldownMin: number;
-  volume: number;
-  presetId: string;
-}
-
-export type ActivationSource = "manual" | "automatic" | "shadow";
-export type ActivationResult = "success" | "failed" | "stopped" | "dry_run";
-
-export interface ActivationRecord {
-  id: string;
-  at: string;
-  source: ActivationSource;
-  mode: ActivationMode;
-  presetName: string | null;
-  trigger: string;
-  result: ActivationResult;
-  detail: string;
-  durationSec: number;
-}
-
-export type DeviceHealth = "ready" | "active" | "fault" | "unknown";
+export type AutoAlertSettings = WarningAutoSettings;
+export type ActivationRecord = WarningActivationItem;
 
 export interface DeviceState {
   id: string;
   name: string;
   detail: string;
   health: DeviceHealth;
+  updatedAt: string | null;
 }

@@ -40,12 +40,12 @@ function WarningSystemContent() {
         <p className="mt-2 max-w-2xl text-sm text-[var(--color-text-muted)]">2× sirine FORT 12V (satu relay GPIO17) dan horn speaker NSH-90 di stasiun {nodeLabel(DEFAULT_NODE_ID)}.</p>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-fuchsia-400/30 bg-fuchsia-400/5 p-4 sm:flex-row sm:items-center">
-        <Icon name="shield" className="h-6 w-6 shrink-0 text-fuchsia-300" />
+      <div className="flex flex-col gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-4 sm:flex-row sm:items-center">
+        <Icon name="shield" className="h-6 w-6 shrink-0 text-amber-300" />
         <p className="flex-1 text-sm text-[var(--color-text-muted)]">
-          <span className="font-semibold text-[var(--color-text)]">Mode pengembangan.</span> Kontrol, audio, preset, dan peringatan otomatis masih simulasi. Tidak ada perintah yang dikirim ke perangkat dan sirine fisik tidak akan berbunyi.
+          <span className="font-semibold text-[var(--color-text)]">Terintegrasi dengan backend.</span> Status perangkat, audio, preset, pengaturan, dan riwayat memakai data persisten. Aktivasi fisik tetap dikunci dan frontend tidak mengirim command ke perangkat.
         </p>
-        <div className="flex flex-wrap gap-2"><IntegrationBadge kind="readonly" /><IntegrationBadge kind="simulated" /></div>
+        <div className="flex flex-wrap gap-2"><IntegrationBadge kind="live" /><IntegrationBadge kind="readonly" /></div>
       </div>
 
       <div role="tablist" aria-label="Bagian sistem peringatan" className="grid grid-cols-5 gap-1 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/80 p-1 lg:inline-grid lg:w-auto lg:self-start">

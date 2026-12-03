@@ -17,6 +17,14 @@ import type {
   PowerSummaryResponse,
   QualityStatus,
   SystemLevel,
+  WarningActivationList,
+  WarningAudioCategory,
+  WarningAudioItem,
+  WarningAudioPatch,
+  WarningAutoSettings,
+  WarningDevicesResponse,
+  WarningPresetItem,
+  WarningPresetUpdate,
 } from "@contracts";
 
 export type {
@@ -67,7 +75,7 @@ export function shouldRetryApiRequest(failureCount: number, error: unknown): boo
 }
 
 // Public read endpoints validate X-API-Key against the dashboard key, so the operator key is sent only to operator/admin routes.
-const OPERATOR_PATH_PREFIXES = ["/api/system/", "/api/health/diagnostics", "/api/ingest/", "/api/siren/", "/api/admin/"];
+const OPERATOR_PATH_PREFIXES = ["/api/system/", "/api/health/diagnostics", "/api/ingest/", "/api/siren/", "/api/admin/", "/api/warning/"];
 
 function isOperatorPath(path: string): boolean {
   return OPERATOR_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
@@ -92,7 +100,17 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiRequestError(code, message, res.status);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+async function apiFetchBlob(path: string): Promise<Blob> {
+  const headers = new Headers();
+  const adminKey = getAdminKey();
+  if (adminKey) headers.set("X-API-Key", adminKey);
+  const res = await fetch(`${BASE}${path}`, { headers, cache: "no-store" });
+  if (!res.ok) throw new ApiRequestError("WARNING_AUDIO_STREAM_FAILED", `HTTP ${res.status}`, res.status);
+  return res.blob();
 }
 
 export function getWeatherLatest(node?: string): Promise<WeatherLatestResponse> {
@@ -563,4 +581,70 @@ export function getSirenAuditHistory(params: SirenAuditHistoryParams): Promise<S
   if (params.page_size != null) p.set("page_size", String(params.page_size));
   const qs = p.toString();
   return apiFetch<SirenAuditHistoryResponse>(`/api/siren/audit-test/history${qs ? `?${qs}` : ""}`);
+}
+
+export function getWarningDevices(node: string): Promise<WarningDevicesResponse> {
+  return apiFetch<WarningDevicesResponse>(`/api/warning/devices?node=${encodeURIComponent(node)}`);
+}
+
+export function getWarningAudio(): Promise<WarningAudioItem[]> {
+  return apiFetch<WarningAudioItem[]>("/api/warning/audio");
+}
+
+export function uploadWarningAudio(name: string, category: WarningAudioCategory, file: File): Promise<WarningAudioItem> {
+  const body = new FormData();
+  body.set("name", name);
+  body.set("category", category);
+  body.set("file", file);
+  return apiFetch<WarningAudioItem>("/api/warning/audio", { method: "POST", body });
+}
+
+export function patchWarningAudio(audioId: string, body: WarningAudioPatch): Promise<WarningAudioItem> {
+  return apiFetch<WarningAudioItem>(`/api/warning/audio/${encodeURIComponent(audioId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function replaceWarningAudio(audioId: string, file: File): Promise<WarningAudioItem> {
+  const body = new FormData();
+  body.set("file", file);
+  return apiFetch<WarningAudioItem>(`/api/warning/audio/${encodeURIComponent(audioId)}/file`, { method: "PUT", body });
+}
+
+export function deleteWarningAudio(audioId: string): Promise<void> {
+  return apiFetch<void>(`/api/warning/audio/${encodeURIComponent(audioId)}`, { method: "DELETE" });
+}
+
+export function fetchWarningAudioBlob(audioId: string): Promise<Blob> {
+  return apiFetchBlob(`/api/warning/audio/${encodeURIComponent(audioId)}/stream`);
+}
+
+export function getWarningPresets(): Promise<WarningPresetItem[]> {
+  return apiFetch<WarningPresetItem[]>("/api/warning/presets");
+}
+
+export function putWarningPreset(presetId: string, body: WarningPresetUpdate): Promise<WarningPresetItem> {
+  return apiFetch<WarningPresetItem>(`/api/warning/presets/${encodeURIComponent(presetId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function getWarningAutoSettings(node: string): Promise<WarningAutoSettings> {
+  return apiFetch<WarningAutoSettings>(`/api/warning/auto-settings?node=${encodeURIComponent(node)}`);
+}
+
+export function putWarningAutoSettings(node: string, body: WarningAutoSettings): Promise<WarningAutoSettings> {
+  return apiFetch<WarningAutoSettings>(`/api/warning/auto-settings?node=${encodeURIComponent(node)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function getWarningActivations(node: string): Promise<WarningActivationList> {
+  return apiFetch<WarningActivationList>(`/api/warning/activations?node=${encodeURIComponent(node)}&page=1&page_size=50`);
 }

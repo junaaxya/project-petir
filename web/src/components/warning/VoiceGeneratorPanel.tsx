@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/common/Icon";
 import { getAdminKey } from "@/lib/adminAuth";
-import { AUDIO_CATEGORY_LABEL } from "@/lib/warning/mockData";
+import { AUDIO_CATEGORY_LABEL } from "@/lib/warning/config";
 import type { AudioCategory } from "@/lib/warning/types";
 import { autoTag, stripTags } from "@/lib/warning/autoTag";
 import { Field, Panel, btnGhost, btnPrimary, formatBytes, inputCls } from "./ui";
@@ -77,23 +77,13 @@ const UPSTREAM_TEXT: Record<string, string> = {
   missing_permissions: "API key ElevenLabs tidak punya izin Text to Speech.",
 };
 
-function readDuration(url: string): Promise<number | null> {
-  return new Promise((resolve) => {
-    const audio = new Audio();
-    audio.preload = "metadata";
-    audio.onloadedmetadata = () => resolve(Number.isFinite(audio.duration) ? audio.duration : null);
-    audio.onerror = () => resolve(null);
-    audio.src = url;
-  });
-}
-
 function authHeaders(): Record<string, string> {
   const key = getAdminKey();
   return key ? { "X-API-Key": key } : {};
 }
 
 export function VoiceGeneratorPanel() {
-  const { upsertAudio } = useWarningStore();
+  const { uploadAudio } = useWarningStore();
   const [status, setStatus] = useState<Status>(null);
   const [text, setText] = useState(() => autoTag(TEMPLATES[0].text));
   const [name, setName] = useState(TEMPLATES[0].name);
@@ -168,22 +158,21 @@ export function VoiceGeneratorPanel() {
 
   const save = async () => {
     if (!result) return;
-    const durationSec = await readDuration(result.url);
     const slug = (name.trim() || "narasi-ai").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    upsertAudio({
-      id: `ai-${Date.now()}`,
-      name: name.trim() || "Narasi AI",
-      category,
-      fileName: `${slug}.mp3`,
-      format: "mp3",
-      sizeBytes: result.size,
-      durationSec,
-      uploadedAt: new Date().toISOString(),
-      active: false,
-      src: result.url,
-    });
-    setResult(null);
-    setSaved(true);
+    setBusy(true);
+    setError(null);
+    try {
+      const blob = await fetch(result.url).then((response) => response.blob());
+      const file = new File([blob], `${slug}.mp3`, { type: blob.type || "audio/mpeg" });
+      await uploadAudio(name.trim() || "Narasi AI", category, file);
+      URL.revokeObjectURL(result.url);
+      setResult(null);
+      setSaved(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Gagal menyimpan audio ke backend.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const ready = status !== null && status !== "error" && status.configured;

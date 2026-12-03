@@ -17,6 +17,7 @@ def _admin_warning_access(client, monkeypatch, tmp_path):
         "app.settings.settings.operator_api_key", "warning-operator-key"
     )
     monkeypatch.setattr("app.settings.settings.siren_audit_enabled", True)
+    monkeypatch.setattr("app.settings.settings.warning_commands_enabled", True)
     monkeypatch.setattr(
         "app.settings.settings.warning_audio_dir", str(tmp_path / "audio")
     )

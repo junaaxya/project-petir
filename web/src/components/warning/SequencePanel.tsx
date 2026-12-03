@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AUDIO_CATEGORY_LABEL } from "@/lib/warning/mockData";
+import { AUDIO_CATEGORY_LABEL } from "@/lib/warning/config";
 import type { FortMode, SequenceStep, WarningPreset } from "@/lib/warning/types";
 import { Field, IntegrationBadge, Panel, RangeField, btnGhost, btnPrimary, formatSec, inputCls } from "./ui";
 import { phasesForPreset, useWarningStore } from "./WarningStore";
@@ -17,9 +17,11 @@ function newId() {
 }
 
 function PresetEditor({ preset }: { preset: WarningPreset }) {
-  const { audios, savePreset, startRun, run } = useWarningStore();
+  const { audios, savePreset } = useWarningStore();
   const [draft, setDraft] = useState<WarningPreset>(preset);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(preset);
   const phases = phasesForPreset(draft, audios);
   const total = phases.reduce((s, p) => s + p.durationSec, 0);
@@ -104,29 +106,55 @@ function PresetEditor({ preset }: { preset: WarningPreset }) {
       </div>
 
       <div className="flex flex-col-reverse gap-2 border-t border-[var(--color-border)] pt-4 sm:flex-row sm:items-center sm:justify-end">
-        {saved ? <span className="text-sm text-emerald-300 sm:mr-auto">Tersimpan (lokal, simulasi)</span> : null}
+        {saved ? <span className="text-sm text-emerald-300 sm:mr-auto">Tersimpan di backend</span> : null}
+        {error ? <span className="text-sm text-red-300 sm:mr-auto">{error}</span> : null}
         <button type="button" className={btnGhost} disabled={!dirty} onClick={() => setDraft(preset)}>Batalkan perubahan</button>
-        <button type="button" className={btnGhost} disabled={Boolean(run) || total <= 0} onClick={() => startRun({ title: `Uji preset ${draft.name}`, mode: draft.fortMode === "off" ? "speaker" : "both", volume: draft.volume, presetName: draft.name, phases })}>Uji simulasi</button>
-        <button type="button" className={btnPrimary} disabled={!dirty} onClick={() => { savePreset(draft); setSaved(true); }}>Simpan preset</button>
+        <button type="button" className={btnPrimary} disabled={!dirty || busy || total <= 0} onClick={() => { setBusy(true); setError(null); void savePreset(draft).then(() => setSaved(true)).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : "Gagal menyimpan preset.")).finally(() => setBusy(false)); }}>{busy ? "Menyimpan…" : "Simpan preset"}</button>
       </div>
     </div>
   );
 }
 
 export function SequencePanel() {
-  const { presets } = useWarningStore();
+  const { presets, audios, savePreset } = useWarningStore();
   const [selected, setSelected] = useState(presets[0]?.id ?? "");
-  const preset = presets.find((p) => p.id === selected);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const effectiveSelected = presets.some((preset) => preset.id === selected) ? selected : presets[0]?.id ?? "";
+  const preset = presets.find((item) => item.id === effectiveSelected);
+  const createPreset = async () => {
+    const audio = audios[0];
+    if (!audio) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      await savePreset({
+        id: `preset-${Date.now()}`,
+        name: "Preset peringatan",
+        volume: 80,
+        fortMode: "off",
+        steps: [{ id: `audio-${Date.now()}`, kind: "audio", audioId: audio.id, durationSec: null }],
+        active: true,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (cause) {
+      setCreateError(cause instanceof Error ? cause.message : "Gagal membuat preset.");
+    } finally {
+      setCreating(false);
+    }
+  };
   return (
-    <Panel title="Urutan & preset" description="Susun urutan FORT dan audio. Contoh “Bahaya petir” sama dengan konfigurasi yang sudah diuji fisik." badge={<IntegrationBadge kind="simulated" />}>
-      <div className="mb-5 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3" role="tablist" aria-label="Preset">
+    <Panel title="Urutan & preset" description="Preset tersimpan di backend. Menyimpan preset tidak menjalankan perangkat." badge={<IntegrationBadge kind="live" />}>
+      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Preset">
         {presets.map((p) => (
-          <button key={p.id} type="button" role="tab" aria-selected={p.id === selected} onClick={() => setSelected(p.id)} className={`min-h-11 rounded-xl px-3 py-2 text-sm font-medium transition ${p.id === selected ? "bg-accent text-slate-950" : "border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}>
+          <button key={p.id} type="button" role="tab" aria-selected={p.id === effectiveSelected} onClick={() => setSelected(p.id)} className={`min-h-11 rounded-xl px-3 py-2 text-sm font-medium transition ${p.id === effectiveSelected ? "bg-accent text-slate-950" : "border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"}`}>
             {p.name}
           </button>
         ))}
+        <button type="button" className={btnGhost} disabled={!audios.length || creating} onClick={() => void createPreset()}>{creating ? "Membuat…" : "+ Preset baru"}</button>
       </div>
-      {preset ? <PresetEditor key={preset.id} preset={preset} /> : null}
+      {createError ? <p role="alert" className="mb-3 text-sm text-red-300">{createError}</p> : null}
+      {preset ? <PresetEditor key={preset.id} preset={preset} /> : <p className="rounded-xl border border-[var(--color-border)] p-4 text-sm text-[var(--color-text-muted)]">{audios.length ? "Belum ada preset tersimpan. Gunakan tombol “Preset baru”." : "Belum ada preset tersimpan. Unggah audio terlebih dahulu sebelum menyusun preset."}</p>}
     </Panel>
   );
 }

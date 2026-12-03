@@ -1,53 +1,83 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { SEED_ACTIVATIONS, SEED_AUTO_SETTINGS, seedAudio, seedPresets } from "@/lib/warning/mockData";
-import { synthAlarmWav } from "@/lib/warning/tone";
-import type { ActivationMode, ActivationRecord, AudioAsset, AutoAlertSettings, SequenceStep, WarningPreset } from "@/lib/warning/types";
-
-export interface RunPhase {
-  label: string;
-  durationSec: number;
-  fort: boolean;
-  speaker: boolean;
-}
-
-export interface SimulatedRun {
-  title: string;
-  mode: ActivationMode;
-  volume: number;
-  presetName: string | null;
-  phases: RunPhase[];
-  startedAt: number;
-  elapsedSec: number;
-  totalSec: number;
-}
+import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  deleteWarningAudio,
+  getWarningActivations,
+  getWarningAudio,
+  getWarningAutoSettings,
+  getWarningPresets,
+  patchWarningAudio,
+  putWarningAutoSettings,
+  putWarningPreset,
+  replaceWarningAudio,
+  uploadWarningAudio,
+} from "@/lib/api";
+import { DEFAULT_NODE_ID } from "@/lib/station";
+import type {
+  ActivationRecord,
+  AudioAsset,
+  AudioCategory,
+  AutoAlertSettings,
+  SequenceStep,
+  WarningPreset,
+} from "@/lib/warning/types";
 
 interface WarningStore {
   audios: AudioAsset[];
   presets: WarningPreset[];
   auto: AutoAlertSettings;
   history: ActivationRecord[];
-  run: SimulatedRun | null;
-  upsertAudio: (audio: AudioAsset) => void;
-  removeAudio: (id: string) => void;
-  setActiveAudio: (id: string) => void;
-  savePreset: (preset: WarningPreset) => void;
-  setAuto: (next: AutoAlertSettings) => void;
-  startRun: (input: Omit<SimulatedRun, "startedAt" | "elapsedSec" | "totalSec">) => void;
-  stopRun: () => void;
+  isLoading: boolean;
+  error: unknown;
+  refresh: () => Promise<void>;
+  uploadAudio: (name: string, category: AudioCategory, file: File) => Promise<void>;
+  replaceAudio: (id: string, file: File) => Promise<void>;
+  renameAudio: (id: string, name: string) => Promise<void>;
+  removeAudio: (id: string) => Promise<void>;
+  setActiveAudio: (id: string) => Promise<void>;
+  savePreset: (preset: WarningPreset) => Promise<void>;
+  setAuto: (next: AutoAlertSettings) => Promise<void>;
 }
 
 const Ctx = createContext<WarningStore | null>(null);
+const FALLBACK_AUTO: AutoAlertSettings = {
+  enabled: false,
+  shadowMode: true,
+  radiusKm: 20,
+  cooldownMin: 10,
+  volume: 80,
+  presetId: null,
+  validationStatus: "pending",
+};
+
+function mapAudio(item: Awaited<ReturnType<typeof getWarningAudio>>[number]): AudioAsset {
+  return { ...item, src: null };
+}
+
+function mapPreset(item: Awaited<ReturnType<typeof getWarningPresets>>[number]): WarningPreset {
+  return {
+    ...item,
+    steps: item.steps.map((step, index) => ({ ...step, id: `${item.id}-${index}` })),
+  };
+}
 
 export function audioDuration(audios: AudioAsset[], step: Extract<SequenceStep, { kind: "audio" }>): number {
   if (step.durationSec != null) return step.durationSec;
   return audios.find((a) => a.id === step.audioId)?.durationSec ?? 0;
 }
 
-export function phasesForPreset(preset: WarningPreset, audios: AudioAsset[]): RunPhase[] {
+export interface PreviewPhase {
+  label: string;
+  durationSec: number;
+  fort: boolean;
+  speaker: boolean;
+}
+
+export function phasesForPreset(preset: WarningPreset, audios: AudioAsset[]): PreviewPhase[] {
   let fort = false;
-  const phases: RunPhase[] = [];
+  const phases: PreviewPhase[] = [];
   for (const step of preset.steps) {
     if (step.kind === "fort") {
       fort = preset.fortMode !== "off" && step.state === "on";
@@ -65,85 +95,72 @@ export function phasesForPreset(preset: WarningPreset, audios: AudioAsset[]): Ru
   return phases;
 }
 
-function seedAudioWithTones(): AudioAsset[] {
-  return seedAudio().map((a) =>
-    a.category === "opening" ? { ...a, src: synthAlarmWav(3, 700, 1300) } : a.category === "closing" ? { ...a, src: synthAlarmWav(3, 1300, 600, 1) } : a,
-  );
-}
-
 export function WarningStoreProvider({ children }: { children: ReactNode }) {
-  const [audios, setAudios] = useState<AudioAsset[]>(seedAudioWithTones);
-  const [presets, setPresets] = useState<WarningPreset[]>(seedPresets);
-  const [auto, setAuto] = useState<AutoAlertSettings>(SEED_AUTO_SETTINGS);
-  const [history, setHistory] = useState<ActivationRecord[]>(SEED_ACTIVATIONS);
-  const [run, setRun] = useState<SimulatedRun | null>(null);
-  const runRef = useRef<SimulatedRun | null>(null);
+  const queryClient = useQueryClient();
+  const audioQuery = useQuery({ queryKey: ["warning", "audio"], queryFn: getWarningAudio });
+  const presetQuery = useQuery({ queryKey: ["warning", "presets"], queryFn: getWarningPresets });
+  const autoQuery = useQuery({ queryKey: ["warning", "auto", DEFAULT_NODE_ID], queryFn: () => getWarningAutoSettings(DEFAULT_NODE_ID) });
+  const historyQuery = useQuery({
+    queryKey: ["warning", "activations", DEFAULT_NODE_ID],
+    queryFn: () => getWarningActivations(DEFAULT_NODE_ID),
+    refetchInterval: 30_000,
+  });
 
-  const finishRun = useCallback((result: ActivationRecord["result"], elapsed: number) => {
-    const current = runRef.current;
-    if (!current) return;
-    runRef.current = null;
-    setRun(null);
-    setHistory((h) => [
-      {
-        id: `sim-${Date.now()}`,
-        at: new Date().toISOString(),
-        source: "manual",
-        mode: current.mode,
-        presetName: current.presetName,
-        trigger: `${current.title} (simulasi)`,
-        result,
-        detail: result === "stopped" ? `Dihentikan pada detik ke-${Math.round(elapsed)}.` : "Simulasi selesai, tidak ada perintah ke perangkat.",
-        durationSec: Math.round(elapsed),
-      },
-      ...h,
-    ]);
-  }, []);
+  const invalidate = async (...parts: string[]) => {
+    await queryClient.invalidateQueries({ queryKey: ["warning", ...parts] });
+  };
 
-  useEffect(() => {
-    if (!run) return;
-    const timer = window.setInterval(() => {
-      const current = runRef.current;
-      if (!current) return;
-      const elapsed = (Date.now() - current.startedAt) / 1000;
-      if (elapsed >= current.totalSec) {
-        finishRun("success", current.totalSec);
-        return;
-      }
-      const next = { ...current, elapsedSec: elapsed };
-      runRef.current = next;
-      setRun(next);
-    }, 250);
-    return () => window.clearInterval(timer);
-  }, [run, finishRun]);
-
-  const value = useMemo<WarningStore>(
-    () => ({
-      audios,
-      presets,
-      auto,
-      history,
-      run,
-      upsertAudio: (audio) => setAudios((list) => (list.some((a) => a.id === audio.id) ? list.map((a) => (a.id === audio.id ? audio : a)) : [audio, ...list])),
-      removeAudio: (id) => setAudios((list) => list.filter((a) => a.id !== id)),
-      setActiveAudio: (id) =>
-        setAudios((list) => {
-          const target = list.find((a) => a.id === id);
-          if (!target) return list;
-          return list.map((a) => (a.category === target.category ? { ...a, active: a.id === id } : a));
-        }),
-      savePreset: (preset) => setPresets((list) => list.map((p) => (p.id === preset.id ? preset : p))),
-      setAuto,
-      startRun: (input) => {
-        const totalSec = input.phases.reduce((sum, p) => sum + p.durationSec, 0);
-        const next = { ...input, startedAt: Date.now(), elapsedSec: 0, totalSec: Math.max(totalSec, 1) };
-        runRef.current = next;
-        setRun(next);
-      },
-      stopRun: () => finishRun("stopped", runRef.current?.elapsedSec ?? 0),
-    }),
-    [audios, presets, auto, history, run, finishRun],
-  );
+  const value = useMemo<WarningStore>(() => ({
+    audios: (audioQuery.data ?? []).map(mapAudio),
+    presets: (presetQuery.data ?? []).map(mapPreset),
+    auto: autoQuery.data ?? FALLBACK_AUTO,
+    history: historyQuery.data?.items ?? [],
+    isLoading: audioQuery.isLoading || presetQuery.isLoading || autoQuery.isLoading || historyQuery.isLoading,
+    error: audioQuery.error ?? presetQuery.error ?? autoQuery.error ?? historyQuery.error,
+    refresh: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["warning"] });
+    },
+    uploadAudio: async (name, category, file) => {
+      await uploadWarningAudio(name, category, file);
+      await invalidate("audio");
+    },
+    replaceAudio: async (id, file) => {
+      await replaceWarningAudio(id, file);
+      await invalidate("audio");
+    },
+    renameAudio: async (id, name) => {
+      await patchWarningAudio(id, { name });
+      await invalidate("audio");
+    },
+    removeAudio: async (id) => {
+      await deleteWarningAudio(id);
+      await invalidate("audio");
+    },
+    setActiveAudio: async (id) => {
+      await patchWarningAudio(id, { active: true });
+      await invalidate("audio");
+    },
+    savePreset: async (preset) => {
+      const steps = preset.steps.map((step) => {
+        if (step.kind === "fort") return { kind: step.kind, state: step.state };
+        if (step.kind === "pause") return { kind: step.kind, durationSec: step.durationSec };
+        return { kind: step.kind, audioId: step.audioId, durationSec: step.durationSec };
+      }).filter((step) => step.kind !== "audio" || Boolean(step.audioId));
+      await putWarningPreset(preset.id, {
+        name: preset.name,
+        volume: preset.volume,
+        fortMode: preset.fortMode,
+        steps: steps as Parameters<typeof putWarningPreset>[1]["steps"],
+      });
+      await invalidate("presets");
+    },
+    setAuto: async (next) => {
+      await putWarningAutoSettings(DEFAULT_NODE_ID, { ...next, enabled: false });
+      await invalidate("auto", DEFAULT_NODE_ID);
+    },
+  // Query objects expose stable primitive/data fields listed below.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [audioQuery.data, audioQuery.error, audioQuery.isLoading, presetQuery.data, presetQuery.error, presetQuery.isLoading, autoQuery.data, autoQuery.error, autoQuery.isLoading, historyQuery.data, historyQuery.error, historyQuery.isLoading, queryClient]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -152,13 +169,4 @@ export function useWarningStore(): WarningStore {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("WarningStoreProvider is missing");
   return ctx;
-}
-
-export function currentPhase(run: SimulatedRun): RunPhase | null {
-  let t = 0;
-  for (const phase of run.phases) {
-    t += phase.durationSec;
-    if (run.elapsedSec < t) return phase;
-  }
-  return null;
 }
