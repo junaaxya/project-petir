@@ -85,10 +85,10 @@ def require_node(
         )
     if require_online:
         status = status_for_node(age_seconds(node.last_seen_utc, now_utc()))
-        if status not in {"fresh", "stale"}:
+        if status != "fresh":
             raise warning_error(
                 409,
-                "WARNING_NODE_OFFLINE",
+                "WARNING_NODE_NOT_FRESH",
                 f"aktivasi ditolak karena node {node_id} berstatus {status}",
                 nodeStatus=status,
             )
@@ -466,7 +466,12 @@ def pending_commands(
         session.execute(
             select(WarningActivation)
             .where(WarningActivation.node_id == node_id)
-            .where(WarningActivation.result.in_(ACTIVE_RESULTS))
+            # Normal delivery is at-most-once after acknowledgement/execution. A stop request
+            # is the sole exception because repeating a stop is fail-safe.
+            .where(
+                (WarningActivation.result == "queued")
+                | (WarningActivation.stop_requested_at.is_not(None))
+            )
             .where(WarningActivation.expires_at > current)
             .where((WarningActivation.claim_expires_at.is_(None)) | (WarningActivation.claim_expires_at <= current))
             .order_by(WarningActivation.requested_at.asc())
@@ -480,7 +485,10 @@ def pending_commands(
     for row in rows:
         lease_token = uuid.uuid4().hex
         row.claim_token = lease_token
-        row.claim_expires_at = current + timedelta(seconds=settings.warning_command_lease_seconds)
+        row.claim_expires_at = min(
+            current + timedelta(seconds=settings.warning_command_lease_seconds),
+            row.expires_at,
+        )
         command = (
             row.stop_command_payload_json
             if row.stop_requested_at is not None and row.stop_command_payload_json
@@ -534,6 +542,23 @@ def apply_command_status(
         if prior_event.activation_id != row.id:
             raise warning_error(409, "WARNING_CALLBACK_EVENT_CONFLICT", "callbackEventId sudah digunakan")
         return serialize_activation(session, row)
+    if row.expires_at <= receipt_at:
+        if row.result in ACTIVE_RESULTS:
+            row.result = "failed"
+            row.updated_at = receipt_at
+            row.claim_token = None
+            row.claim_expires_at = None
+            _add_timeline(
+                session,
+                row,
+                "failed",
+                message="Command kedaluwarsa sebelum callback diterima server.",
+                reported_by="server",
+                reported_at=receipt_at,
+                details={"reason": "command_expired"},
+            )
+            session.commit()
+        raise warning_error(409, "WARNING_COMMAND_EXPIRED", "command telah kedaluwarsa")
     if (
         row.claim_token != body.lease_token
         or row.claim_expires_at is None

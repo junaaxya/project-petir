@@ -142,7 +142,7 @@ def test_activation_queues_without_calling_node_and_machine_polls(client, sessio
     assert len(callback_retry.json()["timeline"]) == 2
 
 
-def test_activation_rejects_offline_node_and_enforces_bounds(client):
+def test_activation_rejects_offline_node_and_enforces_bounds(client, session):
     offline = client.post(
         "/api/warning/activations",
         json={
@@ -155,7 +155,27 @@ def test_activation_rejects_offline_node_and_enforces_bounds(client):
         },
     )
     assert offline.status_code == 409
-    assert offline.json()["error"]["code"] == "WARNING_NODE_OFFLINE"
+    assert offline.json()["error"]["code"] == "WARNING_NODE_NOT_FRESH"
+
+    ready_node(session, devices_ready=True)
+    from app.models.registry import EdgeNode
+
+    stale_node = session.get(EdgeNode, NODE_ID)
+    stale_node.last_seen_utc = datetime.now(UTC) - timedelta(seconds=61)
+    session.commit()
+    stale = client.post(
+        "/api/warning/activations",
+        json={
+            "nodeId": NODE_ID,
+            "idempotencyKey": "stale-test-idempotency-0001",
+            "mode": "siren",
+            "sirenDurationSec": 10,
+            "volume": 80,
+            "reason": "node stale harus fail-closed",
+        },
+    )
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "WARNING_NODE_NOT_FRESH"
 
     invalid = client.post(
         "/api/warning/activations",
@@ -231,6 +251,68 @@ def test_expired_activation_is_not_delivered_to_executor(client, session):
     assert pending.json()["items"] == []
     client.headers.update({"X-API-Key": "warning-admin-key"})
     assert client.get(f"/api/warning/activations/{created.json()['id']}").json()["result"] == "failed"
+
+
+def test_callback_after_expiry_is_rejected_and_executing_is_not_redelivered(client, session):
+    ready_node(session, devices_ready=True)
+    created = client.post(
+        "/api/warning/activations",
+        json={
+            "nodeId": NODE_ID,
+            "idempotencyKey": "callback-expiry-test-0001",
+            "mode": "siren",
+            "sirenDurationSec": 5,
+            "volume": 50,
+            "reason": "uji callback expiry tanpa aktuasi",
+        },
+    )
+    activation_id = created.json()["id"]
+    client.headers.pop("X-API-Key")
+    pending = client.get(
+        "/api/siren/commands/pending?limit=1",
+        headers={"Authorization": f"Bearer {NODE_TOKEN}"},
+    )
+    item = pending.json()["items"][0]
+    executing = client.post(
+        "/api/siren/commands/status",
+        json={
+            "callbackEventId": "callback-executing-event-0001",
+            "leaseToken": item["command"]["leaseToken"],
+            "requestId": activation_id,
+            "nodeId": NODE_ID,
+            "status": "executing",
+        },
+        headers={"Authorization": f"Bearer {NODE_TOKEN}"},
+    )
+    assert executing.status_code == 200
+    from app.models.warning import WarningActivation
+
+    row = session.get(WarningActivation, activation_id)
+    row.claim_expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    session.commit()
+    assert client.get(
+        "/api/siren/commands/pending?limit=1",
+        headers={"Authorization": f"Bearer {NODE_TOKEN}"},
+    ).json()["items"] == []
+    row = session.get(WarningActivation, activation_id)
+    row.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    session.commit()
+    expired_callback = client.post(
+        "/api/siren/commands/status",
+        json={
+            "callbackEventId": "callback-expiry-event-0001",
+            "leaseToken": item["command"]["leaseToken"],
+            "requestId": activation_id,
+            "nodeId": NODE_ID,
+            "status": "acknowledged",
+        },
+        headers={"Authorization": f"Bearer {NODE_TOKEN}"},
+    )
+    assert expired_callback.status_code == 409
+    assert expired_callback.json()["error"]["code"] == "WARNING_COMMAND_EXPIRED"
+    session.expire(row)
+    assert session.get(WarningActivation, activation_id).result == "failed"
+
 
 
 def test_auto_settings_fail_closed_until_prior_validation(client, session):
