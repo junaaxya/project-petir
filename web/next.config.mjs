@@ -14,6 +14,12 @@ const nextConfig = {
         source: "/:path*",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
       },
+      {
+        // Dev chunk URLs stay stable across edits, so a browser that cached them earlier
+        // keeps running old code. Page responses tell it to drop that HTTP cache.
+        source: "/((?!_next/).*)",
+        headers: [{ key: "Clear-Site-Data", value: '"cache"' }],
+      },
     ];
   },
   async redirects() {
