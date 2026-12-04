@@ -10,9 +10,8 @@ Group=__SERVICE_GROUP__
 WorkingDirectory=__EDGE_DIR__
 EnvironmentFile=__ENV_FILE__
 Environment=PYTHONDONTWRITEBYTECODE=1
-# Prefer this checked-out contract over any legacy editable install on the Pi.
-Environment=PYTHONPATH=__EDGE_DIR__:__EDGE_DIR__/../packages/contracts/python
-ExecStart=__VENV_PYTHON__ -m warning_status.run
+# EnvironmentFile may contain a legacy PYTHONPATH; override it at process launch.
+ExecStart=/usr/bin/env PYTHONPATH=__EDGE_DIR__:__EDGE_DIR__/../packages/contracts/python __VENV_PYTHON__ -m warning_status.run
 TimeoutStartSec=30
 NoNewPrivileges=yes
 PrivateTmp=yes
