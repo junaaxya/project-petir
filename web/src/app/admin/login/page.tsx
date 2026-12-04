@@ -52,7 +52,7 @@ function LoginForm() {
     <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <div className="relative hidden overflow-hidden lg:block">
         <Image src="/petir2/station-harbor.jpg" alt="Ilustrasi stasiun PETIR di dermaga nelayan" fill priority sizes="55vw" className="object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-bg)] via-[var(--color-bg)]/40 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-bg)] via-ink/40 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-12">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-accent)]">Panel Administrator</p>
           <p className="mt-3 max-w-md text-3xl font-bold leading-tight text-white">Kelola kesehatan stasiun, daya, dan kualitas data dari satu tempat.</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { PageHeader } from "@/components/common/PageHeader";
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useHealth } from "@/hooks/useHealth";
 import { useLightningLatest } from "@/hooks/useLightningLatest";
@@ -108,6 +108,18 @@ function LightningPageContent() {
   const series = history?.series ?? [];
   const items = events?.items ?? [];
 
+
+  const scrolledToEvents = useRef(false);
+  useEffect(() => {
+    const pending = eventsLoading || historyLoading || latestLoading || healthLoading;
+    if (scrolledToEvents.current || pending || window.location.hash !== "#riwayat-kejadian") return;
+    scrolledToEvents.current = true;
+    const scroll = () => document.getElementById("riwayat-kejadian")?.scrollIntoView({ block: "start" });
+    scroll();
+    // Charts above the list finish sizing after data arrives; re-align once they settle.
+    const timers = [300, 900].map((ms) => window.setTimeout(scroll, ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [eventsLoading, historyLoading, latestLoading, healthLoading]);
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
@@ -221,6 +233,7 @@ function LightningPageContent() {
         <ActivityTimeline series={series} loading={historyLoading} interval={historyInterval} />
       )}
 
+      <div id="riwayat-kejadian" className="scroll-mt-32 sm:scroll-mt-24">
       {eventsQuery.isError ? (
         <QueryErrorState error={eventsQuery.error} onRetry={() => eventsQuery.refetch()} label="Rekaman petir" />
       ) : (
@@ -237,6 +250,7 @@ function LightningPageContent() {
         detail="Grafik aktivitas memakai ringkasan per menit; daftar ini menampilkan rekaman individual sensor pada halaman saat ini."
       />
       )}
+      </div>
 
     </div>
   );

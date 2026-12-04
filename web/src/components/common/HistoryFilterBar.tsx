@@ -24,7 +24,7 @@ export function HistoryFilterBar({
   const inputCls =
     "min-h-11 w-full min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-sm text-[var(--color-text)] outline-none transition-colors focus:border-sea";
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/80 p-4 sm:p-5">
+    <div className="flex flex-col gap-4 rounded-2xl border border-[var(--color-border)] bg-panel/80 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-muted)]">Rentang waktu</p>

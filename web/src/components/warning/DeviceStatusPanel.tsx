@@ -44,7 +44,7 @@ export function DeviceStatusPanel() {
           {devices.map((device) => {
             const health = HEALTH[device.health];
             return (
-              <li key={device.id} className="flex items-start gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3">
+              <li key={device.id} className="flex items-start gap-3 rounded-xl border border-[var(--color-border)] bg-ink/50 p-3">
                 <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${health.dot}`} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">

@@ -9,7 +9,7 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/5 bg-[var(--color-bg)]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden">
+    <nav aria-label="Navigasi bawah" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/5 bg-ink/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden">
       <div className="flex items-stretch">
         {PUBLIC_NAV.map((link) => {
           const active = isNavActive(pathname, link.href);

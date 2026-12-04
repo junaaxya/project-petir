@@ -104,7 +104,7 @@ function AudioRow({ audio }: { audio: AudioAsset }) {
   });
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-4">
+    <li className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-ink/50 p-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           {editing ? (

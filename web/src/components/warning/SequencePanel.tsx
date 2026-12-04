@@ -49,7 +49,7 @@ function PresetEditor({ preset }: { preset: WarningPreset }) {
 
       <ol className="flex flex-col gap-2">
         {draft.steps.map((step, i) => (
-          <li key={step.id} className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-3 sm:flex-row sm:items-center">
+          <li key={step.id} className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-ink/50 p-3 sm:flex-row sm:items-center">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/5 font-mono text-sm text-[var(--color-text-muted)]">{i + 1}</span>
             <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
               {step.kind === "fort" ? (

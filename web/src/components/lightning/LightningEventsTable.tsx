@@ -153,7 +153,7 @@ export function LightningEventsTable({ items, loading, pagination = null, onPage
               const typeColor = event.event_type ? EVENT_TYPE_COLORS[event.event_type] : "text-[var(--color-text-muted)]";
               const typeLabel = event.event_type ? EVENT_TYPE_LABELS[event.event_type] : "—";
               return (
-                <li key={event.event_id ?? event.edge_id ?? event.ts_pi_utc} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 px-3 py-2.5">
+                <li key={event.event_id ?? event.edge_id ?? event.ts_pi_utc} className="rounded-xl border border-[var(--color-border)] bg-ink/50 px-3 py-2.5">
                   <div className="flex items-center justify-between gap-3">
                     <span className={`text-sm font-semibold ${typeColor}`}>{typeLabel}</span>
                     <span className="font-mono text-xs tabular-nums text-[var(--color-text-muted)]">{fmtTs(event.ts_pi_utc)}</span>

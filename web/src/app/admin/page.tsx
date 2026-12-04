@@ -13,7 +13,7 @@ import { formatRelativeFromIso } from "@/lib/realtime";
 
 function SectionTile({ href, icon, title, description }: { href: string; icon: IconName; title: string; description: string }) {
   return (
-    <Link href={href} className="group flex items-center gap-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/80 p-5 transition hover:-translate-y-0.5 hover:border-sea/60">
+    <Link href={href} className="group flex items-center gap-4 rounded-2xl border border-[var(--color-border)] bg-panel/80 p-5 transition hover:-translate-y-0.5 hover:border-sea/60">
       <span className="grid h-11 w-11 place-items-center rounded-xl bg-sea/10 text-[var(--color-sea)]"><Icon name={icon} /></span>
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-[var(--color-text)]">{title}</p>
@@ -36,7 +36,7 @@ export default function AdminDashboardPage() {
         <p className="mt-2 max-w-2xl text-sm text-[var(--color-text-muted)]">Ringkasan teknis stasiun {nodeLabel(DEFAULT_NODE_ID)}. Buka setiap modul untuk detail, riwayat, dan ekspor data.</p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/80 px-5 py-4">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-[var(--color-border)] bg-panel/80 px-5 py-4">
         <div className="flex items-center gap-2 text-sm">
           <span className="text-[var(--color-text-muted)]">Stasiun</span>
           {health.isLoading ? <span className="h-5 w-16 animate-pulse rounded-full bg-[var(--color-border)]" /> : <Badge variant={health.data?.station_status ?? "no_data"} label={nodeStatusLabel(health.data?.station_status)} />}

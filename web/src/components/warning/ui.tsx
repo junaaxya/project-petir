@@ -12,7 +12,7 @@ export function IntegrationBadge({ kind }: { kind: "live" | "readonly" | "simula
 
 export function Panel({ title, description, badge, actions, children }: { title: string; description?: string; badge?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/80 p-4 sm:p-6">
+    <section className="rounded-2xl border border-[var(--color-border)] bg-panel/80 p-4 sm:p-6">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

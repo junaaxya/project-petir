@@ -18,7 +18,7 @@ interface LightningOverviewSectionProps {
 
 function CountStat({ label, value }: { label: string; value: number | null | undefined }) {
   return (
-    <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/70 px-3 py-2">
+    <div className="rounded-xl border border-[var(--color-border)] bg-ink/70 px-3 py-2">
       <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--color-text-muted)]">{label}</p>
       <p className="mt-1 text-lg font-semibold text-[var(--color-text)]">{value ?? "—"}</p>
     </div>
@@ -65,7 +65,7 @@ export function LightningOverviewSection({ lightning, lightningLoading, nodeStat
               )}
             </div>
 
-            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 px-3 py-2 text-sm text-[var(--color-text-muted)]">
+            <div className="rounded-xl border border-[var(--color-border)] bg-ink/60 px-3 py-2 text-sm text-[var(--color-text-muted)]">
               {lightningLoading ? (
                 <div className="h-10 w-48 animate-pulse rounded bg-[var(--color-border)]" />
               ) : realtimeUnavailable ? (
@@ -111,7 +111,7 @@ export function LightningOverviewSection({ lightning, lightningLoading, nodeStat
         <LastEventCard minute={minute} loading={lightningLoading} offlineDetail={snapshotDetail} />
 
         <Link
-          href="/kejadian"
+          href="/lightning#riwayat-kejadian"
           className="group flex items-center justify-between gap-4 rounded-2xl border border-accent/30 bg-accent/10 p-4 transition hover:border-accent/70"
         >
           <span className="flex items-center gap-3">

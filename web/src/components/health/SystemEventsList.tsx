@@ -323,7 +323,7 @@ export function SystemEventsList({
               return (
                 <li
                   key={`${event.edge_id}-${event.ts_pi_utc}`}
-                  className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)]/40 p-3"
+                  className="rounded-lg border border-[var(--color-border)] bg-ink/40 p-3"
                 >
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 flex-col gap-2">

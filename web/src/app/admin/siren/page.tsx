@@ -48,7 +48,7 @@ function WarningSystemContent() {
         <div className="flex flex-wrap gap-2"><IntegrationBadge kind="live" /><IntegrationBadge kind="readonly" /></div>
       </div>
 
-      <div role="tablist" aria-label="Bagian sistem peringatan" className="grid grid-cols-5 gap-1 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/80 p-1 lg:inline-grid lg:w-auto lg:self-start">
+      <div role="tablist" aria-label="Bagian sistem peringatan" className="grid grid-cols-5 gap-1 rounded-2xl border border-[var(--color-border)] bg-panel/80 p-1 lg:inline-grid lg:w-auto lg:self-start">
         {TABS.map((t) => (
           <button
             key={t.id}

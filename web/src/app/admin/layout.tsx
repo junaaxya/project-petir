@@ -79,13 +79,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <AdminGate>
       <div className="min-h-screen lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="sticky top-0 hidden h-screen flex-col border-r border-white/5 bg-[var(--color-surface)]/60 p-5 backdrop-blur lg:flex">
+        <aside className="sticky top-0 hidden h-screen flex-col border-r border-white/5 bg-panel/60 p-5 backdrop-blur lg:flex">
           <BrandMark siteName={site.siteName} stationVersion={site.stationVersion} href="/admin" />
           <SidebarContent pathname={pathname} onLogout={logout} />
         </aside>
 
         <div className="min-w-0">
-          <header className="sticky top-0 z-30 border-b border-white/5 bg-[var(--color-bg)]/85 backdrop-blur-xl lg:hidden">
+          <header className="sticky top-0 z-30 border-b border-white/5 bg-ink/85 backdrop-blur-xl lg:hidden">
             <div className="flex h-14 items-center gap-3 px-3">
               <button
                 type="button"

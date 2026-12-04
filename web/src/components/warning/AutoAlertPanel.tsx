@@ -8,7 +8,7 @@ import { useWarningStore } from "./WarningStore";
 
 function Toggle({ id, checked, onChange, disabled, label, description }: { id: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean; label: string; description: string }) {
   return (
-    <div className={`flex items-start justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-4 ${disabled ? "opacity-60" : ""}`}>
+    <div className={`flex items-start justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-ink/50 p-4 ${disabled ? "opacity-60" : ""}`}>
       <div><label htmlFor={id} className="text-sm font-semibold text-[var(--color-text)]">{label}</label><p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">{description}</p></div>
       <button id={id} type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:cursor-not-allowed ${checked ? "bg-accent" : "bg-white/15"}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-6" : "left-1"}`} /></button>
     </div>

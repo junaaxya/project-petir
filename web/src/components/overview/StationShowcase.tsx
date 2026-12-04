@@ -10,7 +10,7 @@ const FEATURES: { icon: IconName; title: string; body: string }[] = [
 
 export function StationShowcase() {
   return (
-    <section aria-labelledby="station-title" className="relative isolate overflow-hidden rounded-[28px] border border-white/10 bg-[var(--color-surface)]/60">
+    <section aria-labelledby="station-title" className="relative isolate overflow-hidden rounded-[28px] border border-white/10 bg-panel/60">
       <div className="relative h-72 sm:h-96 lg:absolute lg:inset-0 lg:-z-10 lg:h-auto">
       <Image
         src="/petir2/station-field.jpg"

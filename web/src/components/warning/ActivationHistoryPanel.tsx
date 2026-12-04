@@ -24,7 +24,7 @@ export function ActivationHistoryPanel() {
       {isLoading ? <div className="h-24 animate-pulse rounded-xl bg-[var(--color-border)]" /> : history.length ? (
         <ul className="flex flex-col gap-2">
           {history.map((item) => (
-            <li key={item.id} className="grid gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 p-4 md:grid-cols-[180px_minmax(0,1fr)_auto] md:items-center">
+            <li key={item.id} className="grid gap-2 rounded-xl border border-[var(--color-border)] bg-ink/50 p-4 md:grid-cols-[180px_minmax(0,1fr)_auto] md:items-center">
               <div>
                 <p className="text-sm font-semibold text-[var(--color-text)]">{formatWib(item.requestedAt)}</p>
                 <p className="text-xs text-[var(--color-text-muted)]">{SOURCE[item.source]} · {MODE[item.mode]}</p>

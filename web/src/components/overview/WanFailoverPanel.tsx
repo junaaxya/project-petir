@@ -82,7 +82,7 @@ function formatMetric(metric: number | null | undefined): string {
 function CheckCard({ title, check }: { title: string; check: WanFailoverHealthCheck }) {
   const state = booleanBadge(check.ok);
   return (
-    <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 p-3">
+    <div className="rounded-xl border border-[var(--color-border)] bg-ink/60 p-3">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">{title}</p>
@@ -130,7 +130,7 @@ function Timeline({ items }: { items: WanFailoverEvent[] }) {
           {index < items.length - 1 ? (
             <span className="absolute left-[4px] top-4 h-[calc(100%-0.5rem)] w-px bg-[var(--color-border)]" aria-hidden="true" />
           ) : null}
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/50 px-3 py-2.5">
+          <div className="rounded-xl border border-[var(--color-border)] bg-ink/50 px-3 py-2.5">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm font-medium text-[var(--color-text)]">{eventTypeLabel(item.event_type)}</p>
               <p className="text-xs text-[var(--color-text-muted)]">{formatAbsoluteWib(item.ts_utc)}</p>
@@ -150,7 +150,7 @@ function Timeline({ items }: { items: WanFailoverEvent[] }) {
 
 function SummaryStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 px-3 py-2.5">
+    <div className="rounded-xl border border-[var(--color-border)] bg-ink/60 px-3 py-2.5">
       <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--color-text-muted)]">{label}</p>
       <p className="mt-1 text-sm font-semibold text-[var(--color-text)]">{value}</p>
     </div>
@@ -186,7 +186,7 @@ export function WanFailoverPanel({ status, healthLoading }: WanFailoverPanelProp
               <Badge variant={badge} label={badgeLabel(badge)} />
             )}
           </div>
-          <div className="max-w-xl rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 px-3 py-2 text-sm text-[var(--color-text-muted)]">
+          <div className="max-w-xl rounded-xl border border-[var(--color-border)] bg-ink/60 px-3 py-2 text-sm text-[var(--color-text-muted)]">
             {healthLoading ? (
               <div className="h-12 w-full animate-pulse rounded bg-[var(--color-border)]" />
             ) : (
@@ -216,7 +216,7 @@ export function WanFailoverPanel({ status, healthLoading }: WanFailoverPanelProp
           <EmptyState message="Status jalur internet belum tersedia" detail="Panel ini akan terisi otomatis saat status jalur sudah masuk dari perangkat sensor." />
         )}
 
-        <details className="group rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/40">
+        <details className="group rounded-xl border border-[var(--color-border)] bg-ink/40">
           <summary className="cursor-pointer list-none px-3 py-3 text-sm font-medium text-[var(--color-text)]">
             Detail teknis jaringan
             <span className="ml-2 text-xs font-normal text-[var(--color-text-muted)] group-open:hidden">Buka</span>
@@ -225,7 +225,7 @@ export function WanFailoverPanel({ status, healthLoading }: WanFailoverPanelProp
           <div className="grid gap-3 border-t border-[var(--color-border)] px-3 py-3 lg:grid-cols-2">
             <CheckCard title="Ethernet" check={status?.checks.eth ?? { iface: null, connection: null, ipv4: null, gateway: null, ok: null, detail: null, route_metric: null }} />
             <CheckCard title="Wi‑Fi" check={status?.checks.wifi ?? { iface: null, connection: null, ipv4: null, gateway: null, ok: null, detail: null, route_metric: null }} />
-            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 p-3 lg:col-span-2">
+            <div className="rounded-xl border border-[var(--color-border)] bg-ink/60 p-3 lg:col-span-2">
               <p className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-muted)]">Rute default</p>
               {status?.default_routes?.length ? (
                 <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">

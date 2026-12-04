@@ -19,7 +19,7 @@ export function AppShell({ children, site }: { children: ReactNode; site: SiteCo
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-white/5 bg-[var(--color-bg)]/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/5 bg-ink/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
           <BrandMark siteName={site.siteName} stationVersion={site.stationVersion} />
           <nav className="ml-6 hidden items-center gap-1 md:flex" aria-label="Navigasi utama">

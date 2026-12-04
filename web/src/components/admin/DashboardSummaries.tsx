@@ -35,7 +35,7 @@ function useLast24h() {
 
 function SummaryCard({ title, icon, href, badge, period = "24 jam terakhir", children }: { title: string; icon: IconName; href: string; badge?: ReactNode; period?: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/80 p-5">
+    <section className="flex flex-col rounded-2xl border border-[var(--color-border)] bg-panel/80 p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-sea/10 text-sea"><Icon name={icon} /></span>
@@ -56,7 +56,7 @@ function SummaryCard({ title, icon, href, badge, period = "24 jam terakhir", chi
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-xl bg-[var(--color-bg)]/60 px-3 py-2.5">
+    <div className="rounded-xl bg-ink/60 px-3 py-2.5">
       <p className="text-[11px] font-medium uppercase tracking-wide text-[var(--color-text-muted)]">{label}</p>
       <p className="mt-1 whitespace-nowrap font-mono text-base font-semibold tabular-nums text-[var(--color-text)] sm:text-lg">{value}</p>
       {sub ? <p className="text-[11px] text-[var(--color-text-muted)]">{sub}</p> : null}
@@ -122,12 +122,12 @@ export function HealthSummaryCard() {
         <QueryErrorState error={health.error} onRetry={() => health.refetch()} label="Kesehatan" />
       ) : health.isLoading ? skeleton : (
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between rounded-xl bg-[var(--color-bg)]/60 px-3 py-2.5 text-sm">
+          <div className="flex items-center justify-between rounded-xl bg-ink/60 px-3 py-2.5 text-sm">
             <span className="text-[var(--color-text-muted)]">Ketersediaan data</span>
             <span className="font-semibold text-[var(--color-text)]">{availability}</span>
           </div>
           {data?.freshness?.length ? (
-            <ul className="flex flex-col divide-y divide-white/5 rounded-xl bg-[var(--color-bg)]/60">
+            <ul className="flex flex-col divide-y divide-white/5 rounded-xl bg-ink/60">
               {data.freshness.map((s) => (
                 <li key={s.stream} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
                   <span className="flex items-center gap-2 text-[var(--color-text)]"><span className={`h-2 w-2 rounded-full ${STREAM_DOT[s.status] ?? "bg-slate-500"}`} />{streamNameLabel(s.stream)}</span>

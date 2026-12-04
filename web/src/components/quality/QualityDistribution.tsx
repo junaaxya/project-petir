@@ -56,7 +56,7 @@ export function QualityDistribution({ items, summary, loading }: QualityDistribu
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/40 p-4">
+          <div className="flex flex-col gap-2 rounded-xl border border-[var(--color-border)] bg-ink/40 p-4">
             <span
               className={`inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_COLORS.ok}`}
             >
@@ -83,7 +83,7 @@ export function QualityDistribution({ items, summary, loading }: QualityDistribu
 
           <div className="grid grid-cols-3 gap-3">
             {(["ok", "warn", "invalid"] as QualityStatus[]).map((s) => (
-              <div key={s} className="flex flex-col gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)]/30 p-3">
+              <div key={s} className="flex flex-col gap-1 rounded-lg border border-[var(--color-border)] bg-ink/30 p-3">
                 <span
                   className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COLORS[s]}`}
                 >
@@ -98,7 +98,7 @@ export function QualityDistribution({ items, summary, loading }: QualityDistribu
           </div>
 
           {items.length > 0 ? (
-            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)]/20 p-3">
+            <div className="rounded-lg border border-[var(--color-border)] bg-ink/20 p-3">
               <p className="text-xs font-medium text-[var(--color-text)]">
                 Ringkasan di atas sudah memasukkan log masalah pada rentang waktu yang dipilih.
               </p>
