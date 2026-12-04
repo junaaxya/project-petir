@@ -4,7 +4,7 @@ import { Icon, type IconName } from "@/components/common/Icon";
 import { PageHeader } from "@/components/common/PageHeader";
 
 export const metadata: Metadata = {
-  title: "Pengembang · PETIR",
+  title: "Contact Us · PETIR",
   description: "Profil pengembang dan kontak Aslabkom, Laboratorium Komputer Universitas Muhammadiyah Bangka Belitung.",
 };
 
@@ -32,17 +32,17 @@ const BUILT: { title: string; detail: string; icon: IconName }[] = [
   { title: "Sistem peringatan", detail: "Sirine dan pengeras suara untuk imbauan dini kepada warga dan nelayan.", icon: "siren" },
 ];
 
-export default function DeveloperPage() {
+export default function ContactPage() {
   return (
     <div className="flex flex-col gap-8 sm:gap-10">
       <PageHeader
-        eyebrow="Pengembang"
-        title="Aslabkom"
+        eyebrow="Contact Us"
+        title="Hubungi Aslabkom"
         description="PETIR dikembangkan oleh Aslabkom, asisten Laboratorium Komputer Universitas Muhammadiyah Bangka Belitung, untuk membantu warga dan nelayan Desa Nelayan, Sungailiat memantau cuaca dan petir."
       />
 
       <section aria-labelledby="kontak" className="flex flex-col gap-4">
-        <h2 id="kontak" className="text-lg font-bold tracking-tight text-[var(--color-text)]">Hubungi kami</h2>
+        <h2 id="kontak" className="text-lg font-bold tracking-tight text-[var(--color-text)]">Kanal resmi</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {CONTACTS.map((c) => (
             <a

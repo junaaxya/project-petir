@@ -27,6 +27,7 @@ const nextConfig = {
       { source: "/power", destination: "/admin/power", permanent: false },
       { source: "/health", destination: "/admin/health", permanent: false },
       { source: "/quality", destination: "/admin/quality", permanent: false },
+      { source: "/pengembang", destination: "/contact", permanent: false },
     ];
   },
   async rewrites() {

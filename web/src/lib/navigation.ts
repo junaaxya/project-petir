@@ -10,7 +10,7 @@ export const PUBLIC_NAV: NavLink[] = [
   { href: "/", label: "Ringkasan", icon: "home" },
   { href: "/weather", label: "Cuaca", icon: "cloud" },
   { href: "/lightning", label: "Petir", icon: "bolt" },
-  { href: "/pengembang", label: "Pengembang", icon: "users" },
+  { href: "/contact", label: "Contact Us", icon: "users" },
 ];
 
 export const ADMIN_NAV: NavLink[] = [
