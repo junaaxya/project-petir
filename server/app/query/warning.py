@@ -4,6 +4,8 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from app.db import get_session
+from app.ingest.auth import check_warning_heartbeat_rate_limit, verify_node_token
+from app.models.registry import EdgeNode
 from app.query.auth import AccessPrincipal, verify_admin_user
 from app.services.warning import (
     MAX_AUDIO_BYTES,
@@ -23,6 +25,7 @@ from app.services.warning import (
     put_preset,
     replace_audio,
     stop_activation,
+    update_device_heartbeat,
     warning_error,
 )
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
@@ -35,6 +38,7 @@ from petir_contracts import (
     WarningAudioPatch,
     WarningAutoSettings,
     WarningDevicesResponse,
+    WarningDeviceHeartbeat,
     WarningPresetItem,
     WarningPresetUpdate,
 )
@@ -112,6 +116,26 @@ def warning_devices(
     session: Session = Depends(get_session),
 ) -> WarningDevicesResponse:
     return WarningDevicesResponse.model_validate(get_devices(session, node))
+
+
+@router.post(
+    "/devices/heartbeat",
+    response_model=WarningDevicesResponse,
+    include_in_schema=False,
+)
+def warning_device_heartbeat(
+    body: WarningDeviceHeartbeat,
+    node: Annotated[EdgeNode, Depends(verify_node_token)],
+    session: Session = Depends(get_session),
+) -> WarningDevicesResponse:
+    check_warning_heartbeat_rate_limit(node)
+    return WarningDevicesResponse.model_validate(
+        update_device_heartbeat(
+            session,
+            authenticated_node=node,
+            body=body,
+        )
+    )
 
 
 @router.get("/audio", response_model=list[WarningAudioItem])

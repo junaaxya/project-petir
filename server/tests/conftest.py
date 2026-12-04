@@ -87,13 +87,20 @@ def client(engine, seeded_node):
     from sqlalchemy.orm import sessionmaker
 
     from app.db import get_session
-    from app.ingest.auth import _ingest_limiter, _invalid_bearer_limiter
+    from app.ingest.auth import (
+        _ingest_limiter,
+        _invalid_bearer_limiter,
+        _warning_heartbeat_limiter,
+    )
     from app.main import create_app
     from app.settings import settings
 
     _ingest_limiter._max = settings.rate_limit_per_node
     _ingest_limiter._window = settings.rate_limit_window_seconds
     _ingest_limiter._buckets.clear()
+    _warning_heartbeat_limiter._max = settings.warning_heartbeat_rate_limit_per_node
+    _warning_heartbeat_limiter._window = settings.warning_heartbeat_rate_limit_window_seconds
+    _warning_heartbeat_limiter._buckets.clear()
     _invalid_bearer_limiter.clear()
 
     maker = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

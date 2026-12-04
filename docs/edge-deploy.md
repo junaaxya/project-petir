@@ -77,6 +77,65 @@ systemctl is-active weather-ingest.service lightning-ingest.service
 
 On the server, confirm data is arriving: the dashboard Health page (or `GET /api/ingest/runs`) should show recent runs for this `NODE_ID` with advancing cursors.
 
+## Peringatan perangkat: heartbeat read-only
+
+Bagian ini hanya berlaku setelah backend yang menyediakan `POST /api/warning/devices/heartbeat`
+sudah berjalan. Endpoint ini menerima **node token** yang sama dengan sinkronisasi edge,
+namun memiliki rate limit tersendiri. Ia tidak pernah mengambil antrean command atau melakukan
+aktuasi.
+
+### Prasyarat dan konfigurasi
+
+1. Checkout Pi harus berada pada commit yang sudah diverifikasi dan memuat `edge/warning_status/`,
+   `edge/systemd/petir-warning-status.*`, serta `scripts/install-warning-status-systemd.sh`.
+2. `edge/.env` harus berada pada filesystem lokal Pi, dimiliki user service (mis. `pi`), dan mode
+   **0600**. Jangan membuat, mencetak, atau mengirim `NODE_TOKEN` melalui terminal/log/chat.
+3. Isi endpoint hanya melalui jalur HTTPS server yang telah digunakan edge:
+
+   ```bash
+   WARNING_STATUS_ENABLED=true
+   WARNING_STATUS_SERVER_URL=https://api.example.invalid
+   WARNING_STATUS_NODE_ID=petir2-nelayan-01
+   WARNING_STATUS_INTERVAL_S=30
+   EDGE_WARNING_ACTUATION_ENABLED=false
+   ```
+
+   Ganti URL contoh dengan endpoint produksi yang telah diverifikasi. Jangan menaruh token pada
+   file systemd; reporter mengambilnya dari `.env` yang sudah ada.
+
+### Instalasi additive dan verifikasi
+
+```bash
+# Validasi mode/owner tanpa menampilkan secret
+stat -c '%U %a %n' edge/.env
+
+# Instal hanya timer heartbeat; tidak menyentuh petir2-sync atau collector
+sudo scripts/install-warning-status-systemd.sh
+
+# Pastikan collector dan sync yang sudah ada tetap active
+systemctl is-active petir2-lightning-collector.service petir2-sync.timer
+
+# Cek timer baru dan satu log run. Jangan menjalankan command sirene/pending endpoint.
+systemctl list-timers petir-warning-status.timer --no-pager
+journalctl -u petir-warning-status.service -n 30 --no-pager
+```
+
+Reporter hanya mengamati collector, `/proc/asound/cards`, dan keberadaan gpiochip. Ia tidak
+menguji relay/FORT/speaker secara fisik, tidak playback audio, serta tidak mengubah GPIO. Di
+server, verifikasi dengan GET admin `/api/warning/devices?node=petir2-nelayan-01`; kelima device
+harus memiliki `updatedAt` terbaru, sementara perangkat yang tidak diuji tetap `unknown`.
+
+### Rollback heartbeat
+
+Jika endpoint/error timer bermasalah, hentikan hanya timer heartbeat baru:
+
+```bash
+sudo systemctl disable --now petir-warning-status.timer
+```
+
+Collector dan `petir2-sync.timer` harus tetap berjalan. Setelah disabled, status di UI akan
+berubah `unknown` paling lambat pada batas stale backend (default 120 detik).
+
 ## Rollback
 
 Stop the new timer (the existing ingest services are unaffected):

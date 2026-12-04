@@ -35,9 +35,12 @@ class Settings(BaseSettings):
     warning_audio_dir: str = "/app/warning-audio"
     warning_default_cooldown_min: int = 10
     warning_commands_enabled: bool = False
+    warning_device_stale_seconds: int = 120
 
     rate_limit_per_node: int = 120
     rate_limit_window_seconds: int = 60
+    warning_heartbeat_rate_limit_per_node: int = 12
+    warning_heartbeat_rate_limit_window_seconds: int = 60
     invalid_bearer_max_failures: int = 10
     invalid_bearer_window_seconds: int = 60
     invalid_bearer_block_seconds: int = 300
@@ -65,6 +68,13 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_allow_origins.split(",") if o.strip()]
+
+    @field_validator("warning_device_stale_seconds")
+    @classmethod
+    def validate_warning_device_stale_seconds(cls, value: int) -> int:
+        if value < 30:
+            raise ValueError("warning_device_stale_seconds must be at least 30")
+        return value
 
     @field_validator("trusted_proxy_cidrs")
     @classmethod

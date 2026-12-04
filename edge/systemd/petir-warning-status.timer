@@ -1,0 +1,10 @@
+[Unit]
+Description=Run PETIR 2 warning-device heartbeat periodically
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

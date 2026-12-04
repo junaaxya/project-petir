@@ -27,9 +27,11 @@ from petir_contracts import (
     WarningAudioPatch,
     WarningAutoSettings,
     WarningCommandStatusCallback,
+    WarningDeviceHeartbeat,
     WarningPresetUpdate,
 )
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 ACTIVE_RESULTS = {"queued", "acknowledged", "executing"}
@@ -471,15 +473,59 @@ def get_devices(session: Session, node_id: str) -> dict[str, Any]:
         .all()
     )
     by_name = {row.device: row for row in rows}
+    current = now_utc()
     result: dict[str, Any] = {"nodeId": node_id}
     for name in DEVICE_NAMES:
         row = by_name.get(name)
+        stale = bool(
+            row
+            and (current - row.updated_at).total_seconds()
+            >= settings.warning_device_stale_seconds
+        )
         result[name] = {
-            "health": row.health if row else "unknown",
-            "detail": row.detail if row else "Belum ada heartbeat perangkat.",
+            "health": "unknown" if stale else (row.health if row else "unknown"),
+            "detail": (
+                "Heartbeat perangkat kedaluwarsa; status aktual tidak diketahui."
+                if stale
+                else (row.detail if row else "Belum ada heartbeat perangkat.")
+            ),
             "updatedAt": row.updated_at if row else None,
         }
     return result
+
+
+def update_device_heartbeat(
+    session: Session,
+    *,
+    authenticated_node: EdgeNode,
+    body: WarningDeviceHeartbeat,
+) -> dict[str, Any]:
+    if body.node_id != authenticated_node.node_id:
+        raise warning_error(
+            403, "WARNING_NODE_BINDING_MISMATCH", "nodeId tidak cocok dengan token"
+        )
+    current = now_utc()
+    for device in DEVICE_NAMES:
+        item = getattr(body.devices, device)
+        insert_stmt = pg_insert(WarningDeviceStatus).values(
+            node_id=authenticated_node.node_id,
+            device=device,
+            health=item.health,
+            detail=item.detail,
+            updated_at=current,
+        )
+        session.execute(
+            insert_stmt.on_conflict_do_update(
+                index_elements=["node_id", "device"],
+                set_={
+                    "health": insert_stmt.excluded.health,
+                    "detail": insert_stmt.excluded.detail,
+                    "updated_at": insert_stmt.excluded.updated_at,
+                },
+            )
+        )
+    session.commit()
+    return get_devices(session, authenticated_node.node_id)
 
 
 def serialize_audio(row: WarningAudio) -> dict[str, Any]:

@@ -93,6 +93,24 @@ class WarningDevicesResponse(_WarningModel):
     as3935: WarningDeviceItem
 
 
+class WarningDeviceHeartbeatItem(_WarningModel):
+    health: WarningDeviceHealth
+    detail: str | None = Field(default=None, max_length=500)
+
+
+class WarningDeviceInventory(_WarningModel):
+    relay: WarningDeviceHeartbeatItem
+    fort: WarningDeviceHeartbeatItem
+    speaker: WarningDeviceHeartbeatItem
+    soundcard: WarningDeviceHeartbeatItem
+    as3935: WarningDeviceHeartbeatItem
+
+
+class WarningDeviceHeartbeat(_WarningModel):
+    node_id: str = Field(alias="nodeId", min_length=1, max_length=200)
+    devices: WarningDeviceInventory
+
+
 class WarningAudioItem(_WarningModel):
     id: str
     name: str

@@ -17,7 +17,7 @@ from petir_contracts import (
 
 
 def test_phase8g_contract_is_additive_minor_release():
-    assert CONTRACT_VERSION == "2.4.0"
+    assert CONTRACT_VERSION == "2.5.0"
     assert TABLE_STRATEGY[TableName.power_samples] is CursorStrategy.append
     assert TABLE_STRATEGY[TableName.power_minute_summary] is CursorStrategy.summary
 

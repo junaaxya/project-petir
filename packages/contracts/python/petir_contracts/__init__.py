@@ -57,13 +57,16 @@ from .warning import (
     WarningAutoSettings,
     WarningCommandItem,
     WarningCommandStatusCallback,
+    WarningDeviceHeartbeat,
+    WarningDeviceHeartbeatItem,
+    WarningDeviceInventory,
     WarningDeviceItem,
     WarningDevicesResponse,
     WarningPresetItem,
     WarningPresetUpdate,
 )
 
-CONTRACT_VERSION = "2.4.0"
+CONTRACT_VERSION = "2.5.0"
 
 __all__ = [
     "CONTRACT_VERSION",
@@ -110,6 +113,9 @@ __all__ = [
     "WarningAutoSettings",
     "WarningCommandItem",
     "WarningCommandStatusCallback",
+    "WarningDeviceHeartbeat",
+    "WarningDeviceHeartbeatItem",
+    "WarningDeviceInventory",
     "WarningDeviceItem",
     "WarningDevicesResponse",
     "WarningPresetItem",

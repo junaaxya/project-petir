@@ -11,6 +11,7 @@ from petir_contracts import (
     WarningAudioItem,
     WarningAutoSettings,
     WarningCommandStatusCallback,
+    WarningDeviceHeartbeat,
     WarningPresetUpdate,
 )
 from pydantic import ValidationError as PydanticValidationError
@@ -107,6 +108,29 @@ def test_preset_and_auto_settings_contracts():
     }
     validate_def("autoSettings", settings)
     assert WarningAutoSettings.model_validate(settings).enabled is False
+
+
+def test_device_heartbeat_contract_requires_exact_inventory():
+    payload = {
+        "nodeId": "petir2-nelayan-01",
+        "devices": {
+            "relay": {"health": "unknown", "detail": "aktuasi terkunci"},
+            "fort": {"health": "unknown", "detail": "belum dikonfigurasi"},
+            "speaker": {"health": "unknown", "detail": "belum diuji"},
+            "soundcard": {"health": "ready", "detail": "USB audio terdeteksi"},
+            "as3935": {"health": "ready", "detail": "collector aktif"},
+        },
+    }
+    validate_def("deviceHeartbeat", payload)
+    parsed = WarningDeviceHeartbeat.model_validate(payload)
+    assert parsed.devices.soundcard.health == "ready"
+
+    missing = {**payload, "devices": {**payload["devices"]}}
+    missing["devices"].pop("fort")
+    with pytest.raises(JsonSchemaValidationError):
+        validate_def("deviceHeartbeat", missing)
+    with pytest.raises(PydanticValidationError):
+        WarningDeviceHeartbeat.model_validate(missing)
 
 
 def test_command_callback_contract():

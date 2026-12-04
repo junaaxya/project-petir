@@ -73,6 +73,35 @@
         "updatedAt": {"type": ["string", "null"], "format": "date-time"}
       }
     },
+    "deviceHeartbeatItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["health", "detail"],
+      "properties": {
+        "health": {"enum": ["ready", "active", "fault", "unknown"]},
+        "detail": {"type": ["string", "null"], "maxLength": 500}
+      }
+    },
+    "deviceHeartbeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeId", "devices"],
+      "properties": {
+        "nodeId": {"type": "string", "minLength": 1, "maxLength": 200},
+        "devices": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["relay", "fort", "speaker", "soundcard", "as3935"],
+          "properties": {
+            "relay": {"$ref": "#/$defs/deviceHeartbeatItem"},
+            "fort": {"$ref": "#/$defs/deviceHeartbeatItem"},
+            "speaker": {"$ref": "#/$defs/deviceHeartbeatItem"},
+            "soundcard": {"$ref": "#/$defs/deviceHeartbeatItem"},
+            "as3935": {"$ref": "#/$defs/deviceHeartbeatItem"}
+          }
+        }
+      }
+    },
     "audioItem": {
       "type": "object",
       "additionalProperties": false,

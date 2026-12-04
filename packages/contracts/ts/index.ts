@@ -534,6 +534,24 @@ export interface WarningDevicesResponse {
   as3935: WarningDeviceItem;
 }
 
+export interface WarningDeviceHeartbeatItem {
+  health: WarningDeviceHealth;
+  detail: string | null;
+}
+
+export interface WarningDeviceInventory {
+  relay: WarningDeviceHeartbeatItem;
+  fort: WarningDeviceHeartbeatItem;
+  speaker: WarningDeviceHeartbeatItem;
+  soundcard: WarningDeviceHeartbeatItem;
+  as3935: WarningDeviceHeartbeatItem;
+}
+
+export interface WarningDeviceHeartbeat {
+  nodeId: string;
+  devices: WarningDeviceInventory;
+}
+
 export interface WarningAudioItem {
   id: string;
   name: string;

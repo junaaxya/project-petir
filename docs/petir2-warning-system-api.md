@@ -90,8 +90,9 @@ dan menolak aktivasi saat node offline.
 | Metode | Path | Isi |
 | --- | --- | --- |
 | GET | `/api/warning/devices?node=` | `{ relay, fort, speaker, soundcard, as3935 }` masing-masing `{ health: ready\|active\|fault\|unknown, detail, updatedAt }` |
+| POST | `/api/warning/devices/heartbeat` | Mesin edge saja: bearer token node + payload lima perangkat; server menyimpan waktu terima sendiri. Tidak terlihat di OpenAPI. |
 
-Sumbernya heartbeat dari edge (lihat bagian Hermes Petir 2). UI cukup polling 2–5 detik selama aktivasi.
+Heartbeat berlaku selama 120 detik (dapat dikonfigurasi), dengan batas **inklusif**: pada usia tepat 120 detik status sudah `unknown`. `updatedAt` terakhir dipertahankan untuk diagnosis. Endpoint heartbeat tersedia saat command peringatan tetap terkunci.
 
 ### Pustaka audio
 
@@ -136,7 +137,8 @@ Semua tambahan bersifat **aditif**: proses ingest dan layanan yang sudah berjala
 4. **Laporan status**: `queued → acknowledged → executing → success|failed|stopped`, dengan langkah
    urutan yang sedang berjalan, untuk mengisi linimasa di UI.
 5. **Heartbeat perangkat** untuk `/api/warning/devices`: status relay, keberadaan sound card,
-   dan kondisi AS3935.
+   dan kondisi AS3935. Reporter awal adalah read-only: hanya memeriksa systemd collector,
+   `/proc/asound/cards`, serta keberadaan GPIO; relay/FORT/speaker tetap `unknown` tanpa uji fisik.
 6. **Mode shadow**: evaluasi pemicu AS3935 (radius, cooldown) lalu **catat saja** sebagai aktivasi
    `source=shadow, result=dry_run` tanpa menyentuh GPIO atau audio.
 
