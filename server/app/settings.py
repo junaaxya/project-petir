@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     warning_audio_dir: str = "/app/warning-audio"
     warning_default_cooldown_min: int = 10
     warning_commands_enabled: bool = False
+    warning_command_ttl_seconds: int = 120
+    warning_command_lease_seconds: int = 30
+    warning_callback_max_clock_skew_seconds: int = 60
     warning_device_stale_seconds: int = 120
 
     rate_limit_per_node: int = 120
@@ -68,6 +71,17 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_allow_origins.split(",") if o.strip()]
+
+    @field_validator(
+        "warning_command_ttl_seconds",
+        "warning_command_lease_seconds",
+        "warning_callback_max_clock_skew_seconds",
+    )
+    @classmethod
+    def validate_warning_command_timings(cls, value: int) -> int:
+        if value < 1 or value > 3600:
+            raise ValueError("warning command timing must be between 1 and 3600 seconds")
+        return value
 
     @field_validator("warning_device_stale_seconds")
     @classmethod

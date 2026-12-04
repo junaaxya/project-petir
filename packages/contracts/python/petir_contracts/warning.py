@@ -25,6 +25,7 @@ class _WarningModel(BaseModel):
 
 class WarningActivationCreate(_WarningModel):
     node_id: str = Field(alias="nodeId", min_length=1)
+    idempotency_key: str = Field(alias="idempotencyKey", min_length=16, max_length=128)
     mode: WarningMode
     siren_duration_sec: int | None = Field(
         default=None, alias="sirenDurationSec", ge=1, le=60
@@ -196,6 +197,8 @@ class WarningCommandItem(_WarningModel):
 
 
 class WarningCommandStatusCallback(_WarningModel):
+    callback_event_id: str = Field(alias="callbackEventId", min_length=16, max_length=128)
+    lease_token: str = Field(alias="leaseToken", min_length=16, max_length=128)
     request_id: str = Field(alias="requestId", min_length=1)
     node_id: str = Field(alias="nodeId", min_length=1)
     status: WarningResult

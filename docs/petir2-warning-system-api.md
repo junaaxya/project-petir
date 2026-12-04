@@ -1,4 +1,8 @@
-# PETIR 2 — Sistem Peringatan: status integrasi & kebutuhan API
+# PETIR 2 — Sistem Peringatan: API dan status integrasi
+
+> **Status dokumen:** implementasi server/panel sudah tidak lagi simulasi untuk status perangkat,
+> riwayat, audio, preset, dan pengaturan. Command remote tetap fail-closed sampai commissioning.
+> Referensi operasi dan acceptance criteria terbaru: [warning controller commissioning](./petir2-warning-controller-commissioning.md).
 
 Dokumen ini menjelaskan halaman admin **Sistem Peringatan** (`/admin/siren`) di branch
 `redesign/petir2-ui-ux`: bagian mana yang sudah memakai API nyata, bagian mana yang masih

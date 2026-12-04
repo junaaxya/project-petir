@@ -32,6 +32,7 @@ from petir_contracts import (
 )
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 ACTIVE_RESULTS = {"queued", "acknowledged", "executing"}
@@ -149,6 +150,7 @@ def _add_timeline(
     reported_by: str | None,
     reported_at: datetime,
     details: dict[str, object] | None = None,
+    callback_event_id: str | None = None,
 ) -> None:
     session.add(
         WarningActivationTimeline(
@@ -158,6 +160,7 @@ def _add_timeline(
             details_json=details,
             reported_by=reported_by,
             reported_at=reported_at,
+            callback_event_id=callback_event_id,
         )
     )
 
@@ -191,6 +194,30 @@ def _ensure_cooldown_clear(session: Session, node_id: str, current: datetime) ->
         )
 
 
+def _require_devices_ready(session: Session, node_id: str, current: datetime) -> None:
+    rows = session.execute(
+        select(WarningDeviceStatus).where(WarningDeviceStatus.node_id == node_id)
+    ).scalars().all()
+    by_name = {row.device: row for row in rows}
+    unavailable = []
+    for device in DEVICE_NAMES:
+        row = by_name.get(device)
+        if (
+            row is None
+            or row.health != "ready"
+            or (current - row.updated_at).total_seconds()
+            >= settings.warning_device_stale_seconds
+        ):
+            unavailable.append(device)
+    if unavailable:
+        raise warning_error(
+            409,
+            "WARNING_DEVICE_NOT_READY",
+            "aktivasi ditolak karena perangkat belum siap atau heartbeat kedaluwarsa",
+            devices=unavailable,
+        )
+
+
 def _resolve_audio(session: Session, value: str | None) -> uuid.UUID | None:
     if value is None:
         return None
@@ -200,9 +227,14 @@ def _resolve_audio(session: Session, value: str | None) -> uuid.UUID | None:
         raise warning_error(
             422, "WARNING_AUDIO_ID_INVALID", "audioId bukan UUID yang valid"
         ) from exc
-    if session.get(WarningAudio, audio_id) is None:
+    audio = session.get(WarningAudio, audio_id)
+    if audio is None:
         raise warning_error(
             404, "WARNING_AUDIO_NOT_FOUND", f"audio {value} tidak ditemukan"
+        )
+    if not audio.active:
+        raise warning_error(
+            409, "WARNING_AUDIO_INACTIVE", f"audio {value} belum aktif untuk command peringatan"
         )
     return audio_id
 
@@ -224,7 +256,32 @@ def create_activation(
     require_warning_commands_enabled()
     require_node(session, body.node_id, require_online=True)
     current = now_utc()
+    existing = session.execute(
+        select(WarningActivation).where(
+            WarningActivation.node_id == body.node_id,
+            WarningActivation.requested_by == requested_by,
+            WarningActivation.idempotency_key == body.idempotency_key,
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return serialize_activation(session, existing)
+    # Serialize commands per node: the node row is a stable lock target for cooldown.
+    session.execute(
+        select(EdgeNode.node_id)
+        .where(EdgeNode.node_id == body.node_id)
+        .with_for_update()
+    ).scalar_one()
+    existing = session.execute(
+        select(WarningActivation).where(
+            WarningActivation.node_id == body.node_id,
+            WarningActivation.requested_by == requested_by,
+            WarningActivation.idempotency_key == body.idempotency_key,
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return serialize_activation(session, existing)
     _ensure_cooldown_clear(session, body.node_id, current)
+    _require_devices_ready(session, body.node_id, current)
     audio_id = _resolve_audio(session, body.audio_id)
     preset_id = _resolve_preset(session, body.preset_id)
     activation_id = uuid.uuid4()
@@ -258,6 +315,10 @@ def create_activation(
         requested_at=current,
         updated_at=current,
         cooldown_until=cooldown_until,
+        expires_at=current + timedelta(seconds=settings.warning_command_ttl_seconds),
+        idempotency_key=body.idempotency_key,
+        claim_token=None,
+        claim_expires_at=None,
         command_payload_json=command,
     )
     session.add(row)
@@ -371,6 +432,9 @@ def stop_activation(
             "nodeId": row.node_id,
         }
         row.updated_at = current
+        row.expires_at = current + timedelta(seconds=settings.warning_command_ttl_seconds)
+        row.claim_token = None
+        row.claim_expires_at = None
         _add_timeline(
             session,
             row,
@@ -389,24 +453,40 @@ def pending_commands(
 ) -> list[dict[str, Any]]:
     if not settings.warning_commands_enabled:
         return []
+    current = now_utc()
+    # Expired rows are terminal and must never become latent commands after a gate change.
+    session.execute(
+        update(WarningActivation)
+        .where(WarningActivation.node_id == node_id)
+        .where(WarningActivation.result.in_(ACTIVE_RESULTS))
+        .where(WarningActivation.expires_at <= current)
+        .values(result="failed", updated_at=current)
+    )
     rows = (
         session.execute(
             select(WarningActivation)
             .where(WarningActivation.node_id == node_id)
             .where(WarningActivation.result.in_(ACTIVE_RESULTS))
+            .where(WarningActivation.expires_at > current)
+            .where((WarningActivation.claim_expires_at.is_(None)) | (WarningActivation.claim_expires_at <= current))
             .order_by(WarningActivation.requested_at.asc())
             .limit(limit)
+            .with_for_update(skip_locked=True)
         )
         .scalars()
         .all()
     )
     items = []
     for row in rows:
+        lease_token = uuid.uuid4().hex
+        row.claim_token = lease_token
+        row.claim_expires_at = current + timedelta(seconds=settings.warning_command_lease_seconds)
         command = (
             row.stop_command_payload_json
             if row.stop_requested_at is not None and row.stop_command_payload_json
             else row.command_payload_json
         )
+        command = {**command, "leaseToken": lease_token, "expiresAt": row.expires_at.isoformat()}
         items.append(
             {
                 "requestId": str(row.id),
@@ -416,6 +496,7 @@ def pending_commands(
                 "cooldownUntil": row.cooldown_until.isoformat(),
             }
         )
+    session.commit()
     return items
 
 
@@ -436,20 +517,40 @@ def apply_command_status(
         raise warning_error(
             404, "WARNING_ACTIVATION_NOT_FOUND", "aktivasi tidak ditemukan"
         ) from exc
-    row = session.get(WarningActivation, activation_id)
+    receipt_at = now_utc()
+    row = session.execute(
+        select(WarningActivation)
+        .where(WarningActivation.id == activation_id)
+        .with_for_update()
+    ).scalar_one_or_none()
     if row is None or row.node_id != authenticated_node.node_id:
-        raise warning_error(
-            404, "WARNING_ACTIVATION_NOT_FOUND", "aktivasi tidak ditemukan"
+        raise warning_error(404, "WARNING_ACTIVATION_NOT_FOUND", "aktivasi tidak ditemukan")
+    prior_event = session.execute(
+        select(WarningActivationTimeline).where(
+            WarningActivationTimeline.callback_event_id == body.callback_event_id
         )
+    ).scalar_one_or_none()
+    if prior_event is not None:
+        if prior_event.activation_id != row.id:
+            raise warning_error(409, "WARNING_CALLBACK_EVENT_CONFLICT", "callbackEventId sudah digunakan")
+        return serialize_activation(session, row)
+    if (
+        row.claim_token != body.lease_token
+        or row.claim_expires_at is None
+        or row.claim_expires_at < receipt_at
+    ):
+        raise warning_error(409, "WARNING_COMMAND_LEASE_INVALID", "lease command tidak valid atau kedaluwarsa")
     if body.status not in ALLOWED_TRANSITIONS.get(row.result, set()):
         raise warning_error(
             409,
             "WARNING_STATUS_TRANSITION_INVALID",
             f"transisi {row.result} ke {body.status} tidak diizinkan",
         )
-    reported_at = body.reported_at or now_utc()
+    reported_at = body.reported_at or receipt_at
+    if abs((reported_at - receipt_at).total_seconds()) > settings.warning_callback_max_clock_skew_seconds:
+        raise warning_error(422, "WARNING_CALLBACK_TIME_INVALID", "reportedAt di luar batas waktu server")
     row.result = body.status
-    row.updated_at = reported_at
+    row.updated_at = receipt_at
     _add_timeline(
         session,
         row,
@@ -458,8 +559,23 @@ def apply_command_status(
         reported_by=authenticated_node.node_id,
         reported_at=reported_at,
         details=body.details,
+        callback_event_id=body.callback_event_id,
     )
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        # The partial unique index is the final arbitration for concurrent retries.
+        prior_event = session.execute(
+            select(WarningActivationTimeline).where(
+                WarningActivationTimeline.callback_event_id == body.callback_event_id
+            )
+        ).scalar_one_or_none()
+        if prior_event is not None and prior_event.activation_id == activation_id:
+            refreshed = session.get(WarningActivation, activation_id)
+            assert refreshed is not None
+            return serialize_activation(session, refreshed)
+        raise
     return serialize_activation(session, row)
 
 

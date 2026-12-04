@@ -117,6 +117,10 @@ class WarningActivation(Base):
     cooldown_until: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)
+    claim_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    claim_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     stop_requested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -143,6 +147,10 @@ class WarningActivation(Base):
         CheckConstraint(
             "siren_duration_sec IS NULL OR (siren_duration_sec >= 1 AND siren_duration_sec <= 60)",
             name="warning_activation_duration",
+        ),
+        UniqueConstraint(
+            "node_id", "requested_by", "idempotency_key",
+            name="uq_warning_activation_idempotency",
         ),
         Index(
             "ix_warning_activations_node_requested_at",
@@ -173,6 +181,7 @@ class WarningActivationTimeline(Base):
     reported_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
+    callback_event_id: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         UniqueConstraint(
@@ -180,6 +189,12 @@ class WarningActivationTimeline(Base):
             "status",
             "reported_at",
             name="uq_warning_activation_timeline_status_time",
+        ),
+        Index(
+            "uq_warning_activation_timeline_callback_event",
+            "callback_event_id",
+            unique=True,
+            postgresql_where=text("callback_event_id IS NOT NULL"),
         ),
         Index(
             "ix_warning_activation_timeline_activation_reported_at",

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import io
 import wave
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -24,12 +24,26 @@ def _admin_warning_access(client, monkeypatch, tmp_path):
     client.headers.update({"X-API-Key": "warning-admin-key"})
 
 
-def ready_node(session) -> None:
+def ready_node(session, *, devices_ready: bool = False) -> None:
     from app.models.registry import EdgeNode
 
+    current = datetime.now(UTC)
     node = session.get(EdgeNode, NODE_ID)
-    node.last_seen_utc = datetime.now(UTC)
+    node.last_seen_utc = current
     node.enabled = True
+    if devices_ready:
+        from app.models.warning import WarningDeviceStatus
+
+        for device in ("relay", "fort", "speaker", "soundcard", "as3935"):
+            session.merge(
+                WarningDeviceStatus(
+                    node_id=NODE_ID,
+                    device=device,
+                    health="ready",
+                    detail="inventory test siap",
+                    updated_at=current,
+                )
+            )
     session.commit()
 
 
@@ -56,11 +70,12 @@ def test_warning_routes_are_admin_only(client, session):
 
 
 def test_activation_queues_without_calling_node_and_machine_polls(client, session):
-    ready_node(session)
+    ready_node(session, devices_ready=True)
     created = client.post(
         "/api/warning/activations",
         json={
             "nodeId": NODE_ID,
+            "idempotencyKey": "queue-test-idempotency-0001",
             "mode": "siren",
             "sirenDurationSec": 10,
             "volume": 80,
@@ -71,6 +86,20 @@ def test_activation_queues_without_calling_node_and_machine_polls(client, sessio
     activation = created.json()
     assert activation["result"] == "queued"
     assert activation["timeline"][0]["status"] == "queued"
+
+    retry = client.post(
+        "/api/warning/activations",
+        json={
+            "nodeId": NODE_ID,
+            "idempotencyKey": "queue-test-idempotency-0001",
+            "mode": "siren",
+            "sirenDurationSec": 10,
+            "volume": 80,
+            "reason": "uji antrean tanpa eksekusi perangkat",
+        },
+    )
+    assert retry.status_code == 201
+    assert retry.json()["id"] == activation["id"]
 
     client.headers.pop("X-API-Key")
     pending = client.get(
@@ -86,6 +115,8 @@ def test_activation_queues_without_calling_node_and_machine_polls(client, sessio
     callback = client.post(
         "/api/siren/commands/status",
         json={
+            "callbackEventId": "queue-callback-event-0001",
+            "leaseToken": item["command"]["leaseToken"],
             "requestId": activation["id"],
             "nodeId": NODE_ID,
             "status": "acknowledged",
@@ -95,6 +126,20 @@ def test_activation_queues_without_calling_node_and_machine_polls(client, sessio
     )
     assert callback.status_code == 200
     assert callback.json()["result"] == "acknowledged"
+    callback_retry = client.post(
+        "/api/siren/commands/status",
+        json={
+            "callbackEventId": "queue-callback-event-0001",
+            "leaseToken": item["command"]["leaseToken"],
+            "requestId": activation["id"],
+            "nodeId": NODE_ID,
+            "status": "acknowledged",
+            "message": "retry callback executor test",
+        },
+        headers={"Authorization": f"Bearer {NODE_TOKEN}"},
+    )
+    assert callback_retry.status_code == 200
+    assert len(callback_retry.json()["timeline"]) == 2
 
 
 def test_activation_rejects_offline_node_and_enforces_bounds(client):
@@ -102,6 +147,7 @@ def test_activation_rejects_offline_node_and_enforces_bounds(client):
         "/api/warning/activations",
         json={
             "nodeId": NODE_ID,
+            "idempotencyKey": "offline-test-idempotency-0001",
             "mode": "siren",
             "sirenDurationSec": 10,
             "volume": 80,
@@ -115,6 +161,7 @@ def test_activation_rejects_offline_node_and_enforces_bounds(client):
         "/api/warning/activations",
         json={
             "nodeId": NODE_ID,
+            "idempotencyKey": "invalid-test-idempotency-0001",
             "mode": "siren",
             "sirenDurationSec": 61,
             "volume": 101,
@@ -125,9 +172,10 @@ def test_activation_rejects_offline_node_and_enforces_bounds(client):
 
 
 def test_activation_cooldown_and_stop_queue(client, session):
-    ready_node(session)
+    ready_node(session, devices_ready=True)
     payload = {
         "nodeId": NODE_ID,
+        "idempotencyKey": "cooldown-test-idempotency-0001",
         "mode": "siren",
         "sirenDurationSec": 5,
         "volume": 50,
@@ -135,7 +183,10 @@ def test_activation_cooldown_and_stop_queue(client, session):
     }
     first = client.post("/api/warning/activations", json=payload)
     assert first.status_code == 201
-    second = client.post("/api/warning/activations", json=payload)
+    second = client.post(
+        "/api/warning/activations",
+        json={**payload, "idempotencyKey": "cooldown-test-idempotency-0002"},
+    )
     assert second.status_code == 409
     assert second.json()["error"]["code"] == "WARNING_COOLDOWN_ACTIVE"
 
@@ -150,6 +201,36 @@ def test_activation_cooldown_and_stop_queue(client, session):
     )
     assert pending.status_code == 200
     assert pending.json()["items"][0]["command"]["type"] == "warning_stop"
+
+
+def test_expired_activation_is_not_delivered_to_executor(client, session):
+    ready_node(session, devices_ready=True)
+    created = client.post(
+        "/api/warning/activations",
+        json={
+            "nodeId": NODE_ID,
+            "idempotencyKey": "expiry-test-idempotency-0001",
+            "mode": "siren",
+            "sirenDurationSec": 5,
+            "volume": 50,
+            "reason": "uji expiry tanpa aktuasi",
+        },
+    )
+    assert created.status_code == 201
+    from app.models.warning import WarningActivation
+
+    row = session.get(WarningActivation, created.json()["id"])
+    row.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    session.commit()
+    client.headers.pop("X-API-Key")
+    pending = client.get(
+        "/api/siren/commands/pending?limit=5",
+        headers={"Authorization": f"Bearer {NODE_TOKEN}"},
+    )
+    assert pending.status_code == 200
+    assert pending.json()["items"] == []
+    client.headers.update({"X-API-Key": "warning-admin-key"})
+    assert client.get(f"/api/warning/activations/{created.json()['id']}").json()["result"] == "failed"
 
 
 def test_auto_settings_fail_closed_until_prior_validation(client, session):

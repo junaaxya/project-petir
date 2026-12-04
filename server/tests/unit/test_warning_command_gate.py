@@ -33,6 +33,7 @@ def test_create_activation_fails_closed_before_database_access(monkeypatch):
     monkeypatch.setattr("app.settings.settings.warning_commands_enabled", False, raising=False)
     body = WarningActivationCreate(
         nodeId="petir2-nelayan-01",
+        idempotencyKey="gate-test-idempotency-0001",
         mode="siren",
         sirenDurationSec=5,
         volume=50,
@@ -61,6 +62,8 @@ def test_status_callback_fails_closed_before_database_access(monkeypatch):
     monkeypatch.setattr("app.settings.settings.warning_commands_enabled", False, raising=False)
     node = type("Node", (), {"node_id": "petir2-nelayan-01"})()
     body = WarningCommandStatusCallback(
+        callbackEventId="callback-event-gate-0001",
+        leaseToken="lease-token-gate-0001",
         requestId="00000000-0000-0000-0000-000000000001",
         nodeId="petir2-nelayan-01",
         status="acknowledged",

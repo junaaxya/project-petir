@@ -36,6 +36,7 @@ def test_warning_schema_is_valid():
 def test_activation_constraints_match_schema_and_pydantic():
     payload = {
         "nodeId": "petir2-nelayan-01",
+        "idempotencyKey": "contract-test-idempotency-0001",
         "mode": "both",
         "sirenDurationSec": 10,
         "audioId": "audio-1",
@@ -56,6 +57,7 @@ def test_activation_constraints_match_schema_and_pydantic():
 def test_speaker_requires_audio_or_preset():
     payload = {
         "nodeId": "petir2-nelayan-01",
+        "idempotencyKey": "contract-test-idempotency-0002",
         "mode": "speaker",
         "volume": 50,
         "reason": "Tanpa audio",
@@ -135,6 +137,8 @@ def test_device_heartbeat_contract_requires_exact_inventory():
 
 def test_command_callback_contract():
     payload = {
+        "callbackEventId": "callback-contract-event-0001",
+        "leaseToken": "lease-contract-token-0001",
         "requestId": "request-1",
         "nodeId": "petir2-nelayan-01",
         "status": "acknowledged",

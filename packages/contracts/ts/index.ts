@@ -2,7 +2,7 @@
 // Mirrors ../schema/*.json. Consumed by the Next.js dashboard (web/) for both
 // the ingest envelope shape and the read-path API response types.
 
-export const CONTRACT_VERSION = "2.4.0";
+export const CONTRACT_VERSION = "2.5.0";
 
 export type TableName =
   | "weather_samples"
@@ -478,6 +478,7 @@ export type WarningFortMode = "whole_sequence" | "alarm_only" | "off";
 
 export interface WarningActivationCreate {
   nodeId: string;
+  idempotencyKey: string;
   mode: WarningMode;
   sirenDurationSec?: number | null;
   audioId?: string | null;
@@ -607,6 +608,8 @@ export interface WarningCommandItem {
 }
 
 export interface WarningCommandStatusCallback {
+  callbackEventId: string;
+  leaseToken: string;
   requestId: string;
   nodeId: string;
   status: WarningResult;

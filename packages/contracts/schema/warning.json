@@ -6,9 +6,10 @@
     "activationCreate": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["nodeId", "mode", "volume", "reason"],
+      "required": ["nodeId", "idempotencyKey", "mode", "volume", "reason"],
       "properties": {
         "nodeId": {"type": "string", "minLength": 1},
+        "idempotencyKey": {"type": "string", "minLength": 16, "maxLength": 128},
         "mode": {"enum": ["siren", "speaker", "both"]},
         "sirenDurationSec": {"type": ["integer", "null"], "minimum": 1, "maximum": 60},
         "audioId": {"type": ["string", "null"]},
@@ -154,8 +155,10 @@
     "commandStatusCallback": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["requestId", "nodeId", "status"],
+      "required": ["callbackEventId", "leaseToken", "requestId", "nodeId", "status"],
       "properties": {
+        "callbackEventId": {"type": "string", "minLength": 16, "maxLength": 128},
+        "leaseToken": {"type": "string", "minLength": 16, "maxLength": 128},
         "requestId": {"type": "string", "minLength": 1},
         "nodeId": {"type": "string", "minLength": 1},
         "status": {"enum": ["queued", "acknowledged", "executing", "success", "failed", "stopped", "dry_run"]},
