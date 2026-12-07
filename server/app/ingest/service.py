@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from datetime import datetime, timezone
 from typing import Any
 
@@ -9,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.ingest.errors import IngestError
 from app.ingest.upserts import batch_max_cursor, cursor_strategy, upsert_rows
-from app.models.registry import EdgeNode, SyncCursor, SyncRun
+from app.models.registry import EdgeNode, SyncCursor, SyncReceipt, SyncRun
 from petir_contracts import (
     CONTRACT_VERSION,
     Cursor,
@@ -59,6 +61,46 @@ def _build_status(accepted: int, rejected_count: int) -> IngestStatus:
     return IngestStatus.rejected
 
 
+def _request_digest(envelope: SyncBatchEnvelope) -> str:
+    encoded = json.dumps(
+        envelope.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _receipt_response(receipt: SyncReceipt) -> SyncBatchResponse:
+    if receipt.accepted_last_edge_id is not None:
+        cursor = Cursor(
+            strategy=CursorStrategy.append,
+            last_edge_id=receipt.accepted_last_edge_id,
+        )
+    else:
+        cursor = Cursor(
+            strategy=CursorStrategy.summary,
+            last_change_seq=receipt.accepted_last_change_seq,
+        )
+    return SyncBatchResponse(
+        run_id=receipt.run_id,
+        table=receipt.table_name,
+        status=receipt.status,
+        accepted=receipt.accepted,
+        rejected=[RejectedRow.model_validate(item) for item in receipt.rejected],
+        accepted_cursor=cursor,
+        server_contract_version=CONTRACT_VERSION,
+    )
+
+
+def _assert_matching_receipt(
+    receipt: SyncReceipt, db_epoch: Any, request_digest: str
+) -> None:
+    if receipt.db_epoch != db_epoch or receipt.request_digest != request_digest:
+        raise IngestError(
+            409,
+            "RUN_RECEIPT_CONFLICT",
+            "run/table is already associated with different batch content",
+        )
+
+
 def ingest_batch(
     session: Session, node: EdgeNode, envelope: SyncBatchEnvelope
 ) -> SyncBatchResponse:
@@ -73,6 +115,11 @@ def ingest_batch(
     run_id = envelope.run_id
     db_epoch = envelope.db_epoch
     strategy = cursor_strategy(table)
+    request_digest = _request_digest(envelope)
+    existing_receipt = session.get(SyncReceipt, (node.node_id, run_id, table))
+    if existing_receipt is not None:
+        _assert_matching_receipt(existing_receipt, db_epoch, request_digest)
+        return _receipt_response(existing_receipt)
 
     valid_rows, rejected = _validate_rows(table, envelope.rows)
     rejected_count = len(rejected)
@@ -162,24 +209,40 @@ def ingest_batch(
         node.last_seen_utc = _now()
         node.contract_version = envelope.contract_version
 
+        if strategy is CursorStrategy.append:
+            accepted_cursor = Cursor(
+                strategy=CursorStrategy.append, last_edge_id=new_value
+            )
+        else:
+            accepted_cursor = Cursor(
+                strategy=CursorStrategy.summary, last_change_seq=new_value
+            )
+        response = SyncBatchResponse(
+            run_id=run_id,
+            table=envelope.table,
+            status=_build_status(accepted, rejected_count),
+            accepted=accepted,
+            rejected=rejected,
+            accepted_cursor=accepted_cursor,
+            server_contract_version=CONTRACT_VERSION,
+        )
+        session.add(
+            SyncReceipt(
+                node_id=node.node_id,
+                run_id=run_id,
+                table_name=table,
+                db_epoch=db_epoch,
+                request_digest=request_digest,
+                status=response.status.value,
+                accepted=response.accepted,
+                rejected=[item.model_dump(mode="json") for item in response.rejected],
+                accepted_last_edge_id=response.accepted_cursor.last_edge_id,
+                accepted_last_change_seq=response.accepted_cursor.last_change_seq,
+            )
+        )
         session.commit()
     except Exception:
         session.rollback()
         raise
 
-    if strategy is CursorStrategy.append:
-        accepted_cursor = Cursor(strategy=CursorStrategy.append, last_edge_id=new_value)
-    else:
-        accepted_cursor = Cursor(
-            strategy=CursorStrategy.summary, last_change_seq=new_value
-        )
-
-    return SyncBatchResponse(
-        run_id=run_id,
-        table=envelope.table,
-        status=_build_status(accepted, rejected_count),
-        accepted=accepted,
-        rejected=rejected,
-        accepted_cursor=accepted_cursor,
-        server_contract_version=CONTRACT_VERSION,
-    )
+    return response

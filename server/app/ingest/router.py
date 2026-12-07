@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from typing import Annotated, Any, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -11,7 +12,7 @@ from app.db import get_session
 from app.ingest.auth import check_rate_limit, verify_node_token
 from app.ingest.errors import IngestError
 from app.ingest.service import ingest_batch
-from app.models.registry import EdgeNode, SyncRun
+from app.models.registry import EdgeNode, SyncReceipt, SyncRun
 from app.query.auth import AccessPrincipal, verify_operator_user
 from petir_contracts import SyncBatchEnvelope, SyncBatchResponse
 
@@ -40,6 +41,42 @@ def post_sync_batch(
 
     check_backpressure(node)
     return ingest_batch(session, node, envelope)
+
+
+@router.get("/sync-receipt/{run_id}/{table_name}")
+def get_sync_receipt(
+    run_id: uuid.UUID,
+    table_name: str,
+    node: Annotated[EdgeNode, Depends(verify_node_token)],
+    session: Annotated[Session, Depends(get_session)],
+) -> dict[str, Any]:
+    """Return an immutable receipt for this authenticated node only."""
+    receipt = session.get(SyncReceipt, (node.node_id, run_id, table_name))
+    if receipt is None:
+        raise IngestError(404, "SYNC_RECEIPT_NOT_FOUND", "receipt not found")
+    if receipt.accepted_last_edge_id is not None:
+        accepted_cursor = {
+            "strategy": "append",
+            "last_edge_id": receipt.accepted_last_edge_id,
+            "last_change_seq": None,
+        }
+    else:
+        accepted_cursor = {
+            "strategy": "summary",
+            "last_edge_id": None,
+            "last_change_seq": receipt.accepted_last_change_seq,
+        }
+    return {
+        "run_id": str(receipt.run_id),
+        "table": receipt.table_name,
+        "db_epoch": str(receipt.db_epoch),
+        "request_digest": receipt.request_digest,
+        "status": receipt.status,
+        "accepted": receipt.accepted,
+        "rejected": receipt.rejected,
+        "accepted_cursor": accepted_cursor,
+        "created_at_utc": receipt.created_at_utc.isoformat(),
+    }
 
 
 @router.get("/runs")

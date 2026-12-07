@@ -13,6 +13,7 @@ from sync_worker.client import (
     AmbiguousBatchError,
     BackpressureError,
     FatalBatchError,
+    ReconciliationError,
     RetriableError,
     SyncClient,
 )
@@ -122,12 +123,20 @@ def run_once(config: Config, client: SyncClient, conn: sqlite3.Connection) -> in
         try:
             response = client.post_batch(envelope)
         except AmbiguousBatchError:
-            had_failure = True
-            error_detail = _failure_detail(
-                "ambiguous request outcome", cfg.name, cursor_value
+            try:
+                response = client.reconcile_ambiguous_batch(envelope)
+            except ReconciliationError:
+                had_failure = True
+                error_detail = _failure_detail(
+                    "ambiguous request outcome", cfg.name, cursor_value
+                )
+                _log_stop("ambiguous", cfg.name, cursor_value)
+                break
+            logger.info(
+                "reconciled committed receipt table=%s local_cursor=%s",
+                cfg.name,
+                cursor_value,
             )
-            _log_stop("ambiguous", cfg.name, cursor_value)
-            break
         except BackpressureError:
             had_failure = True
             error_detail = _failure_detail("server backpressure", cfg.name, cursor_value)

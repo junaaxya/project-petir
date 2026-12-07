@@ -19,6 +19,7 @@ ALL_TABLES = (
     "edge_nodes",
     "sync_runs",
     "sync_cursors",
+    "sync_receipts",
     "retention_policies",
     "ai_hook_results",
     "forecast_results",
@@ -74,3 +75,12 @@ def test_sync_cursors_pk_and_cursor_columns():
     assert pk_cols == ["node_id", "table_name"]
     assert "last_edge_id" in table.columns
     assert "last_change_seq" in table.columns
+
+
+def test_sync_receipts_pk_and_proof_fields():
+    table = Base.metadata.tables["sync_receipts"]
+    pk_cols = [c.name for c in table.primary_key.columns]
+    assert pk_cols == ["node_id", "run_id", "table_name"]
+    assert {"db_epoch", "request_digest", "status", "accepted", "rejected"}.issubset(
+        table.columns.keys()
+    )

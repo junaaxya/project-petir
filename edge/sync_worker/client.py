@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import time
 from typing import Any
 
@@ -16,6 +18,10 @@ class RetriableError(Exception):
 
 class AmbiguousBatchError(RetriableError):
     pass
+
+
+class ReconciliationError(Exception):
+    """A receipt cannot safely prove the outcome of an ambiguous POST."""
 
 
 class FatalBatchError(Exception):
@@ -80,6 +86,55 @@ class SyncClient:
                 self._sleep(attempt)
                 continue
             raise FatalBatchError(resp.status_code, "HTTP request failed")
+
+    def reconcile_ambiguous_batch(self, envelope: dict[str, Any]) -> SyncBatchResponse:
+        """Read one immutable receipt; never replay an ambiguous POST here."""
+        run_id = str(envelope.get("run_id", ""))
+        table = str(envelope.get("table", ""))
+        db_epoch = str(envelope.get("db_epoch", ""))
+        expected_digest = hashlib.sha256(
+            json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        if not run_id or not table or not db_epoch:
+            raise ReconciliationError("receipt request lacks batch identity")
+        try:
+            resp = self._client.get(
+                f"{self._config.sync_receipt_url}/{run_id}/{table}",
+                headers=self._headers(),
+            )
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            raise ReconciliationError("receipt lookup unavailable") from exc
+        if resp.status_code != 200:
+            raise ReconciliationError("receipt not available")
+        try:
+            body = resp.json()
+            if not isinstance(body, dict):
+                raise ValueError("receipt must be an object")
+            if (
+                str(body.get("run_id")) != run_id
+                or body.get("table") != table
+                or str(body.get("db_epoch")) != db_epoch
+                or body.get("request_digest") != expected_digest
+            ):
+                raise ValueError("receipt identity mismatch")
+            response = SyncBatchResponse.model_validate(
+                {
+                    "run_id": body["run_id"],
+                    "table": body["table"],
+                    "status": body["status"],
+                    "accepted": body["accepted"],
+                    "rejected": body["rejected"],
+                    "accepted_cursor": body["accepted_cursor"],
+                    "server_contract_version": CONTRACT_VERSION,
+                }
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ReconciliationError("receipt is malformed") from exc
+        try:
+            self._validate_ack(envelope, response)
+        except FatalBatchError as exc:
+            raise ReconciliationError("receipt does not prove full batch") from exc
+        return response
 
     @staticmethod
     def _validate_ack(

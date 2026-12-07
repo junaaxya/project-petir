@@ -6,7 +6,7 @@ from app.models.forecast import ForecastResult
 from app.models.lightning import LightningEvent, LightningMinuteSummary
 from app.models.ops import SystemEvent, WeatherQualityEvent
 from app.models.power import PowerMinuteSummary, PowerSample
-from app.models.registry import EdgeNode, SyncCursor, SyncRun
+from app.models.registry import EdgeNode, SyncCursor, SyncReceipt, SyncRun
 from app.models.siren import SirenAuditRequest, SirenAuditStatusUpdate
 from app.models.warning import (
     WarningActivation,
@@ -23,6 +23,7 @@ __all__ = [
     "EdgeNode",
     "SyncRun",
     "SyncCursor",
+    "SyncReceipt",
     "WeatherSample",
     "WeatherMinuteSummary",
     "PowerSample",

@@ -176,19 +176,24 @@ def test_strict_mode_rejects_lower_ack_cursor_and_logs_safe_cursor_state(
 
 
 def test_strict_timeout_is_ambiguous_and_is_not_replayed(edge_conn, caplog):
-    attempts = 0
+    post_attempts = 0
+    lookup_attempts = 0
     config = replace(_STRICT_CONFIG, max_retries=3)
 
     def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal attempts
-        attempts += 1
-        raise httpx.ReadTimeout("token=leaked-timeout-secret", request=request)
+        nonlocal post_attempts, lookup_attempts
+        if request.method == "POST":
+            post_attempts += 1
+            raise httpx.ReadTimeout("token=leaked-timeout-secret", request=request)
+        lookup_attempts += 1
+        return httpx.Response(404, request=request)
 
     with caplog.at_level("WARNING"):
         exit_code = run_once(config, _client(config, handler), edge_conn)
 
     assert exit_code == EXIT_FAILED
-    assert attempts == 1
+    assert post_attempts == 1
+    assert lookup_attempts == 1
     assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 0
     _, detail = _run_result(edge_conn)
     assert "ambiguous" in (detail or "")
@@ -196,6 +201,57 @@ def test_strict_timeout_is_ambiguous_and_is_not_replayed(edge_conn, caplog):
     assert "leaked-timeout-secret" not in (detail or "")
     assert "ambiguous" in caplog.text
     assert "leaked-timeout-secret" not in caplog.text
+
+
+def test_strict_timeout_with_matching_receipt_advances_cursor(edge_conn, caplog):
+    config = replace(_STRICT_CONFIG, max_retries=0)
+    posted: dict | None = None
+    post_attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal posted, post_attempts
+        if request.method == "POST":
+            post_attempts += 1
+            if post_attempts > 1:
+                return _response(request)
+            posted = json.loads(request.content)
+            raise httpx.ReadTimeout("uncertain", request=request)
+        assert request.method == "GET"
+        assert posted is not None
+        epoch = edge_conn.execute(
+            "SELECT value FROM meta WHERE key = 'db_epoch'"
+        ).fetchone()[0]
+        request_digest = __import__("hashlib").sha256(
+            json.dumps(posted, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        return httpx.Response(
+            200,
+            json={
+                "run_id": posted["run_id"],
+                "table": "system_events",
+                "db_epoch": epoch,
+                "request_digest": request_digest,
+                "status": "accepted",
+                "accepted": len(posted["rows"]),
+                "rejected": [],
+                "accepted_cursor": {
+                    "strategy": "append",
+                    "last_edge_id": max(row["edge_id"] for row in posted["rows"]),
+                    "last_change_seq": None,
+                },
+                "created_at_utc": "2026-12-07T02:31:30Z",
+            },
+            request=request,
+        )
+
+    with caplog.at_level("INFO"):
+        exit_code = run_once(config, _client(config, handler), edge_conn)
+
+    assert exit_code == EXIT_OK
+    assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 5
+    _, detail = _run_result(edge_conn)
+    assert detail is None
+    assert "reconciled committed receipt" in caplog.text
 
 
 def test_default_mode_retries_timeout_and_accepts_later_ack(edge_conn):

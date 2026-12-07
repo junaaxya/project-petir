@@ -20,6 +20,9 @@ class Config:
     @property
     def sync_batch_url(self) -> str:
         return self.server_url.rstrip("/") + "/api/ingest/sync-batch"
+    @property
+    def sync_receipt_url(self) -> str:
+        return self.server_url.rstrip("/") + "/api/ingest/sync-receipt"
 
 
 def _require(name: str, env: dict[str, str]) -> str:
