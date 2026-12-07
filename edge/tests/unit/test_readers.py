@@ -19,6 +19,24 @@ def test_append_reader_respects_cursor(edge_conn):
     assert [r["edge_id"] for r in rows] == [4, 5]
 
 
+def test_append_reader_supports_native_edge_id_cursor(edge_conn):
+    edge_conn.execute(
+        "CREATE TABLE power_samples (edge_id INTEGER PRIMARY KEY, "
+        "ts_pi_utc TEXT NOT NULL, voltage_v REAL, created_at_utc TEXT NOT NULL)"
+    )
+    edge_conn.executemany(
+        "INSERT INTO power_samples(edge_id, ts_pi_utc, voltage_v, created_at_utc) "
+        "VALUES (?, ?, ?, ?)",
+        [(7, "2026-05-30T03:07:00Z", 12.1, "2026-05-30T03:07:00Z"),
+         (9, "2026-05-30T03:09:00Z", 12.2, "2026-05-30T03:09:00Z")],
+    )
+    edge_conn.commit()
+    cfg = BY_NAME["power_samples"]
+    rows = readers.read_rows(edge_conn, cfg, 7)
+    assert [row["edge_id"] for row in rows] == [9]
+    assert "id" not in rows[0]
+
+
 def test_summary_reader_uses_change_seq(edge_conn):
     cfg = BY_NAME["weather_minute_summary"]
     rows = readers.read_rows(edge_conn, cfg, 0)
