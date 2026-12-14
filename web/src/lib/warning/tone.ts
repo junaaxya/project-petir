@@ -1,4 +1,4 @@
-// Builds a small 16-bit mono PCM WAV in memory so mock alarm tones can be previewed in the browser without shipping audio files.
+// Builds a small 16-bit mono PCM WAV in memory for a local browser-only preview; it never contacts or activates the edge device.
 export function synthAlarmWav(seconds: number, lowHz: number, highHz: number, sweepHz = 2): string {
   const sampleRate = 16000;
   const length = Math.floor(seconds * sampleRate);

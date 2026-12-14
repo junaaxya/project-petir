@@ -126,9 +126,14 @@ def test_history_empty_range_returns_200_empty_series(client):
     assert body["meta"]["count"] == 0
 
 
-def test_latest_returns_newest_sample_when_available(client, session):
-    _seed_summaries(session, count=3)
+def test_latest_returns_raw_when_newer_than_summary_last_sample(client, session):
+    from app.models.weather import WeatherMinuteSummary
+
+    base = _seed_summaries(session, count=1)
     _seed_raw_samples(session, count=6)
+    summary = session.execute(select(WeatherMinuteSummary)).scalars().one()
+    summary.last_sample_ts_utc = base + timedelta(seconds=20)
+    session.commit()
     r = client.get("/api/weather/latest")
     assert r.status_code == 200
     minute = r.json()["minute"]
@@ -145,6 +150,38 @@ def test_latest_returns_newest_sample_when_available(client, session):
     assert minute["wind_speed_max"] == 6.5
     assert minute["latest_wind_dir_deg"] == 45.0
     assert minute["sample_count"] == 1
+
+
+def test_latest_uses_last_summary_sample_when_raw_is_backlogged_in_same_minute(client, session):
+    from app.models.weather import WeatherMinuteSummary
+
+    base = _seed_summaries(session, count=1)
+    _seed_raw_samples(session, count=4)
+    summary = session.execute(select(WeatherMinuteSummary)).scalars().one()
+    summary.last_sample_ts_utc = base + timedelta(seconds=59)
+    session.commit()
+
+    r = client.get("/api/weather/latest")
+
+    assert r.status_code == 200
+    minute = r.json()["minute"]
+    assert minute is not None
+    assert minute["source"] == "weather_station"
+    assert minute["temperature_avg"] == 27.0
+    assert minute["sample_count"] == 12
+
+
+def test_latest_falls_back_to_summary_minute_when_last_sample_timestamp_missing(client, session):
+    _seed_summaries(session, count=3)
+    _seed_raw_samples(session, count=6)
+
+    r = client.get("/api/weather/latest")
+
+    assert r.status_code == 200
+    minute = r.json()["minute"]
+    assert minute is not None
+    assert minute["source"] == "weather_station"
+    assert minute["temperature_avg"] == 29.0
 
 
 def test_latest_falls_back_to_newest_summary_when_sample_missing(client, session):
