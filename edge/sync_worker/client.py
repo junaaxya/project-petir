@@ -12,6 +12,10 @@ from petir_contracts import CONTRACT_VERSION, SyncBatchResponse
 from sync_worker.config import Config
 
 
+class DeadlineExceededError(Exception):
+    """Run budget elapsed before an operation can establish its outcome."""
+
+
 class RetriableError(Exception):
     pass
 
@@ -50,7 +54,18 @@ class SyncClient:
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._config.node_token}"}
 
-    def post_batch(self, envelope: dict[str, Any]) -> SyncBatchResponse:
+    def _request_timeout(self, deadline_at: float | None) -> float:
+        """Return a per-request timeout bounded by this run's remaining budget."""
+        if deadline_at is None:
+            return self._config.request_timeout_s
+        remaining = deadline_at - time.monotonic()
+        if remaining <= 0:
+            raise DeadlineExceededError("sync run deadline exhausted")
+        return min(self._config.request_timeout_s, remaining)
+
+    def post_batch(
+        self, envelope: dict[str, Any], *, deadline_at: float | None = None
+    ) -> SyncBatchResponse:
         attempt = 0
         while True:
             attempt += 1
@@ -59,17 +74,19 @@ class SyncClient:
                     self._config.sync_batch_url,
                     json=envelope,
                     headers=self._headers(),
+                    timeout=self._request_timeout(deadline_at),
                 )
+            except TimeoutError as exc:
+                raise RetriableError("sync run deadline exhausted") from exc
             except httpx.TimeoutException as exc:
-                if self._config.strict_first_sync or attempt > self._config.max_retries:
-                    raise AmbiguousBatchError("request outcome is ambiguous") from exc
-                self._sleep(attempt)
-                continue
+                # A timeout can occur after the server commits the envelope but
+                # before the ACK reaches us. Never replay that POST blindly.
+                raise AmbiguousBatchError("request outcome is ambiguous") from exc
             except httpx.TransportError as exc:
-                if attempt > self._config.max_retries:
-                    raise RetriableError("connection failed") from exc
-                self._sleep(attempt)
-                continue
+                # httpx groups read/write/protocol failures here; each may occur
+                # after the server has committed the envelope. Fail closed rather
+                # than replaying a possibly committed POST.
+                raise AmbiguousBatchError("request outcome is ambiguous") from exc
 
             if resp.status_code == 200:
                 try:
@@ -83,11 +100,13 @@ class SyncClient:
             if 500 <= resp.status_code < 600:
                 if attempt > self._config.max_retries:
                     raise RetriableError(f"server {resp.status_code}")
-                self._sleep(attempt)
+                self._sleep(attempt, deadline_at)
                 continue
             raise FatalBatchError(resp.status_code, "HTTP request failed")
 
-    def reconcile_ambiguous_batch(self, envelope: dict[str, Any]) -> SyncBatchResponse:
+    def reconcile_ambiguous_batch(
+        self, envelope: dict[str, Any], *, deadline_at: float | None = None
+    ) -> SyncBatchResponse:
         """Read one immutable receipt; never replay an ambiguous POST here."""
         run_id = str(envelope.get("run_id", ""))
         table = str(envelope.get("table", ""))
@@ -101,7 +120,10 @@ class SyncClient:
             resp = self._client.get(
                 f"{self._config.sync_receipt_url}/{run_id}/{table}",
                 headers=self._headers(),
+                timeout=self._request_timeout(deadline_at),
             )
+        except TimeoutError as exc:
+            raise ReconciliationError("receipt lookup deadline exhausted") from exc
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             raise ReconciliationError("receipt lookup unavailable") from exc
         if resp.status_code != 200:
@@ -201,11 +223,13 @@ class SyncClient:
         if response.accepted + len(response.rejected) != row_count:
             raise FatalBatchError(200, "invalid ACK: row counts do not cover batch")
 
-    def _sleep(self, attempt: int) -> None:
+    def _sleep(self, attempt: int, deadline_at: float | None = None) -> None:
         delay = min(
             self._config.backoff_base_s * (2 ** (attempt - 1)),
             self._config.backoff_cap_s,
         )
+        if deadline_at is not None and time.monotonic() + delay >= deadline_at:
+            raise DeadlineExceededError("sync run deadline exhausted")
         time.sleep(delay)
 
     def close(self) -> None:

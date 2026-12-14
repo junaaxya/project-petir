@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
+
+# The installed unit has TimeoutStartSec=90. Reserve at least 30 seconds for
+# ambiguity latching and terminal SQLite accounting after the worker deadline.
+MAX_SYNC_RUN_DEADLINE_S = 60.0
 
 
 @dataclass(frozen=True)
@@ -16,6 +21,26 @@ class Config:
     backoff_cap_s: float
     strict_first_sync: bool = False
     power_sync_enabled: bool = False
+    # Bounds the entire one-shot run, including ambiguous-outcome receipt lookup.
+    # Keep this below systemd's TimeoutStartSec so the worker can persist a
+    # deterministic failed/partial run record before the supervisor intervenes.
+    sync_run_deadline_s: float = 45.0
+    # Optional absolute edge directory that must contain this imported module.
+    # A release wrapper sets it to prevent PYTHONPATH/check-out drift.
+    sync_runtime_root: str | None = None
+    # A hard-deadline outcome is ambiguous; this latch blocks automatic replay.
+    sync_failure_latch_path: str | None = None
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.request_timeout_s) or self.request_timeout_s <= 0:
+            raise ValueError("request_timeout_s must be finite and positive")
+        if not math.isfinite(self.sync_run_deadline_s) or self.sync_run_deadline_s <= 0:
+            raise ValueError("sync_run_deadline_s must be finite and positive")
+        if self.sync_run_deadline_s > MAX_SYNC_RUN_DEADLINE_S:
+            raise ValueError(
+                f"sync_run_deadline_s must be <= {MAX_SYNC_RUN_DEADLINE_S:g} "
+                "to remain below systemd TimeoutStartSec=90"
+            )
 
     @property
     def sync_batch_url(self) -> str:
@@ -57,4 +82,7 @@ def load_config(env: dict[str, str] | None = None) -> Config:
         backoff_cap_s=float(env.get("BACKOFF_CAP_S", "30")),
         strict_first_sync=_boolean("STRICT_FIRST_SYNC", env),
         power_sync_enabled=_boolean("POWER_SYNC_ENABLED", env),
+        sync_run_deadline_s=float(env.get("SYNC_RUN_DEADLINE_S", "45")),
+        sync_runtime_root=env.get("SYNC_RUNTIME_ROOT") or None,
+        sync_failure_latch_path=env.get("SYNC_FAILURE_LATCH_PATH") or None,
     )

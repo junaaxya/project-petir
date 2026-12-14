@@ -254,22 +254,55 @@ def test_strict_timeout_with_matching_receipt_advances_cursor(edge_conn, caplog)
     assert "reconciled committed receipt" in caplog.text
 
 
-def test_default_mode_retries_timeout_and_accepts_later_ack(edge_conn):
-    attempts = 0
-    config = replace(_BASE_CONFIG, max_retries=1)
+def test_default_mode_timeout_is_not_replayed_and_latches(edge_conn, tmp_path):
+    post_attempts = 0
+    receipt_attempts = 0
+    latch_path = tmp_path / "failure.latch"
+    config = replace(
+        _BASE_CONFIG,
+        max_retries=1,
+        sync_failure_latch_path=str(latch_path),
+    )
 
     def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal attempts
-        attempts += 1
-        if attempts == 1:
+        nonlocal post_attempts, receipt_attempts
+        if request.method == "POST":
+            post_attempts += 1
             raise httpx.ReadTimeout("uncertain", request=request)
-        return _response(request)
+        receipt_attempts += 1
+        return httpx.Response(404, request=request)
 
     exit_code = run_once(config, _client(config, handler), edge_conn)
 
-    assert exit_code == EXIT_OK
-    assert attempts >= 2
-    assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 5
+    assert exit_code == EXIT_FAILED
+    assert post_attempts == 1
+    assert receipt_attempts == 1
+    assert latch_path.read_text().startswith("reason=ambiguous_post_unreconciled\n")
+    assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 0
+
+
+
+def test_default_mode_transport_error_is_not_replayed_and_latches(edge_conn, tmp_path):
+    post_attempts = 0
+    receipt_attempts = 0
+    latch_path = tmp_path / "failure.latch"
+    config = replace(_BASE_CONFIG, max_retries=1, sync_failure_latch_path=str(latch_path))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal post_attempts, receipt_attempts
+        if request.method == "POST":
+            post_attempts += 1
+            raise httpx.ReadError("uncertain", request=request)
+        receipt_attempts += 1
+        return httpx.Response(404, request=request)
+
+    exit_code = run_once(config, _client(config, handler), edge_conn)
+
+    assert exit_code == EXIT_FAILED
+    assert post_attempts == 1
+    assert receipt_attempts == 1
+    assert latch_path.read_text().startswith("reason=ambiguous_post_unreconciled\n")
+    assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 0
 
 
 def test_strict_connection_error_stops_without_advancing_or_next_table(edge_conn):
@@ -285,7 +318,7 @@ def test_strict_connection_error_stops_without_advancing_or_next_table(edge_conn
     )
 
     assert exit_code == EXIT_FAILED
-    assert attempts == 1
+    assert attempts == 2  # one ambiguous POST plus one non-mutating receipt lookup
     assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 0
 
 

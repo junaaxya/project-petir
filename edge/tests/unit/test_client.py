@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 
 import httpx
 import pytest
 
-from sync_worker.client import FatalBatchError, SyncClient
+from sync_worker.client import DeadlineExceededError, FatalBatchError, SyncClient
 from sync_worker.config import Config
 
 RUN_ID = "11111111-1111-4111-8111-111111111111"
@@ -65,6 +66,43 @@ def test_post_batch_accepts_matching_ack():
         client.close()
     assert response.accepted == 1
     assert response.accepted_cursor.last_edge_id == 11
+
+
+def test_request_timeout_is_capped_by_remaining_run_budget(monkeypatch):
+    config = replace(_config(), request_timeout_s=60.0)
+    client = SyncClient(
+        config,
+        httpx.Client(
+            transport=httpx.MockTransport(
+                lambda request: httpx.Response(200, json=_ack(), request=request)
+            )
+        ),
+    )
+    monkeypatch.setattr("sync_worker.client.time.monotonic", lambda: 100.0)
+    try:
+        assert client._request_timeout(115.0) == 15.0
+        assert client._request_timeout(250.0) == 60.0
+        with pytest.raises(DeadlineExceededError, match="sync run deadline exhausted"):
+            client._request_timeout(100.0)
+    finally:
+        client.close()
+
+
+def test_post_batch_passes_remaining_run_budget_to_httpx(monkeypatch):
+    seen_timeouts: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_timeouts.append(request.extensions["timeout"]["read"])
+        return httpx.Response(200, json=_ack(), request=request)
+
+    config = replace(_config(), request_timeout_s=60.0)
+    client = SyncClient(config, httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr("sync_worker.client.time.monotonic", lambda: 100.0)
+    try:
+        assert client.post_batch(_envelope(), deadline_at=115.0).accepted == 1
+    finally:
+        client.close()
+    assert seen_timeouts == [15.0]
 
 
 @pytest.mark.parametrize(

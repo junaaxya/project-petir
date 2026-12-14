@@ -2,12 +2,16 @@
 Description=Petir edge sync (single-run push to lab server)
 Wants=network-online.target
 After=network-online.target
+ConditionPathExists=!__SYNC_LATCH_PATH__
 
 [Service]
 Type=oneshot
 User=__SERVICE_USER__
 Group=__SERVICE_GROUP__
 WorkingDirectory=__EDGE_DIR__
-ExecStart=__VENV_PYTHON__ -m sync_worker.run
 EnvironmentFile=__ENV_FILE__
-TimeoutStartSec=60
+# Override any inherited module paths; run only the verified release source.
+Environment=SYNC_RUNTIME_ROOT=__EDGE_DIR__
+Environment=SYNC_FAILURE_LATCH_PATH=__SYNC_LATCH_PATH__
+ExecStart=/usr/bin/env PYTHONPATH=__EDGE_DIR__:__CONTRACTS_PYTHON_DIR__ __VENV_PYTHON__ -m sync_worker.run
+TimeoutStartSec=90
