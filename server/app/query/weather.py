@@ -75,17 +75,14 @@ def weather_latest(
     summary_row = session.execute(summary_stmt).scalars().first()
     if sample_row is None and summary_row is None:
         return LatestResponse(node_id=node, minute=None)
-    if sample_row is not None and (
-        summary_row is None
-        or sample_row.ts_pi_utc is None
-        or (
-            summary_row.minute_utc is not None
-            and sample_row.ts_pi_utc >= summary_row.minute_utc
-        )
-    ):
-        return LatestResponse(node_id=node, minute=_sample_to_latest_dict(sample_row))
+
+    # Summary buckets begin at minute_utc; last_sample_ts_utc is the actual
+    # freshest sensor reading they contain. Older rows may not have that field,
+    # so use the bucket timestamp only as a backward-compatible fallback.
     if summary_row is not None:
-        return LatestResponse(node_id=node, minute=_summary_to_dict(summary_row))
+        summary_freshness = summary_row.last_sample_ts_utc or summary_row.minute_utc
+        if sample_row is None or sample_row.ts_pi_utc < summary_freshness:
+            return LatestResponse(node_id=node, minute=_summary_to_dict(summary_row))
     if sample_row is not None:
         return LatestResponse(node_id=node, minute=_sample_to_latest_dict(sample_row))
     return LatestResponse(node_id=node, minute=None)
