@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
 
-export function IntegrationBadge({ kind }: { kind: "live" | "readonly" | "simulated" }) {
+export function IntegrationBadge({ kind }: { kind: "live" | "readonly" }) {
   const map = {
     live: { label: "Terintegrasi", cls: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300" },
     readonly: { label: "Terintegrasi · baca saja", cls: "border-sky-400/40 bg-sky-400/10 text-sky-300" },
-    simulated: { label: "Simulasi · data mock", cls: "border-fuchsia-400/40 bg-fuchsia-400/10 text-fuchsia-300" },
   } as const;
   const item = map[kind];
   return <span className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${item.cls}`}>{item.label}</span>;

@@ -127,8 +127,16 @@ def test_history_empty_range_returns_200_empty_series(client):
 
 
 def test_latest_returns_newest_sample_when_available(client, session):
-    _seed_summaries(session, count=3)
+    from app.models.weather import WeatherSample
+
+    base = _seed_summaries(session, count=3)
     _seed_raw_samples(session, count=6)
+    newest_sample = session.execute(
+        select(WeatherSample).order_by(WeatherSample.ts_pi_utc.desc())
+    ).scalars().first()
+    assert newest_sample is not None
+    newest_sample.ts_pi_utc = base + timedelta(minutes=3)
+    session.commit()
     r = client.get("/api/weather/latest")
     assert r.status_code == 200
     minute = r.json()["minute"]
@@ -145,6 +153,20 @@ def test_latest_returns_newest_sample_when_available(client, session):
     assert minute["wind_speed_max"] == 6.5
     assert minute["latest_wind_dir_deg"] == 45.0
     assert minute["sample_count"] == 1
+
+
+def test_latest_uses_newer_summary_when_raw_sample_is_backlogged(client, session):
+    _seed_summaries(session, count=3)
+    _seed_raw_samples(session, count=6)
+
+    r = client.get("/api/weather/latest")
+
+    assert r.status_code == 200
+    minute = r.json()["minute"]
+    assert minute is not None
+    assert minute["source"] == "weather_station"
+    assert minute["temperature_avg"] == 29.0
+    assert minute["sample_count"] == 12
 
 
 def test_latest_falls_back_to_newest_summary_when_sample_missing(client, session):
