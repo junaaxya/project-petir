@@ -47,3 +47,10 @@ export function qualityStatusLabel(status: QualityStatus | null | undefined): st
   };
   return labels[value];
 }
+
+export function streamNameLabel(stream: string): string {
+  if (stream === "weather") return "Cuaca";
+  if (stream === "lightning") return "Petir";
+  if (stream === "power") return "Daya";
+  return stream;
+}

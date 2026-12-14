@@ -5,13 +5,13 @@ Base path `/api`. All timestamps are UTC ISO-8601. The wire types are defined in
 Two separated paths:
 
 - **Write path** `/api/ingest/*` — node bearer token, write-only.
-- **Read path** `/api/{weather,lightning,health,system}/*` — read-only, dashboard.
+- **Read path** `/api/{weather,lightning,power,health,system}/*` — read-only, dashboard.
 
 ## Common conventions
 
 - `from` / `to` — ISO-8601. Default `to = now`, `from = now - 24h`.
 - `node` — node id. Defaults to the single active node.
-- `interval` — one of `raw`, `1m`, `5m`, `15m`, `1h`.
+- `interval` — generally one of `raw`, `1m`, `5m`, `15m`, `1h`; Power history/export intentionally support only `1m`, `5m`, `15m`, and `1h`.
 - Pagination — `limit` (<= 1000) plus opaque `cursor`.
 - Empty range returns `200` with `series: []` or `items: []`, never an error.
 
@@ -40,13 +40,13 @@ Two separated paths:
 
 ### POST /api/ingest/sync-batch
 
-Header: `Authorization: Bearer <node_token>`. One table per request, batch of rows. Body is the `SyncBatchEnvelope` (see contract).
+Header: `Authorization: Bearer ***`. One table per request, batch of rows. Body is the `SyncBatchEnvelope` (see contract).
 
 Request:
 
 ```json
 {
-  "contract_version": "1.0.0",
+  "contract_version": "2.3.0",
   "node_id": "rpi-lab-01",
   "db_epoch": "11111111-2222-3333-4444-555555555555",
   "run_id": "9b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0",
@@ -67,7 +67,7 @@ Response `200`:
   "accepted": 1,
   "rejected": [],
   "accepted_cursor": { "strategy": "summary", "last_change_seq": 5522 },
-  "server_contract_version": "1.0.0"
+  "server_contract_version": "2.3.0"
 }
 ```
 
@@ -97,6 +97,10 @@ Params: `node?`, `status?`, `limit`. Returns recent `sync_runs`.
 | `GET /api/lightning/latest` | `node?` | latest lightning status, last event, last distance |
 | `GET /api/lightning/history` | `from,to,interval,node?` | count / disturber / noise per bucket |
 | `GET /api/lightning/events` | `from,to,node?,limit,cursor` | raw events (paginated) |
+| `GET /api/power/latest` | `node?` | reading terbaru dan state `available`, `unavailable`, `not_ready`, `stale`, atau `overflow` |
+| `GET /api/power/history` | `from,to,interval,node?` | seri tegangan, arus, daya, energi, dan status sensor |
+| `GET /api/power/summary` | `from,to,node?` | min/average/max dan konsumsi energi dalam rentang |
+| `GET /api/power/export` | `from,to,interval,node?` | CSV terikat rentang/interval dan terisolasi per node |
 | `GET /api/system/summary` | `from?,to?,node?` | counts per level/event_type + recent errors |
 
 Rainfall semantics are source-specific: WS3 `rain_mm` is rainfall over the

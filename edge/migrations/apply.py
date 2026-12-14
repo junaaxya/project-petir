@@ -92,7 +92,20 @@ def apply_migration(db_path: str, *, do_backup: bool = True) -> dict:
                 result["added_column"].append(table)
             result["backfilled"][table] = _backfill_change_seq(conn, table)
 
-        _exec_script(conn, "0002_summary_change_seq.sql")
+        if all(table_exists(conn, table) for table in SUMMARY_TABLES):
+            _exec_script(conn, "0002_summary_change_seq.sql")
+
+        # Phase 8E collectors may already own a populated power summary table.
+        # CREATE TABLE IF NOT EXISTS cannot evolve that table, so add and
+        # backfill the Phase 8G cursor before creating its index/triggers.
+        power_summary = "power_minute_summary"
+        if table_exists(conn, power_summary):
+            if not has_column(conn, power_summary, "change_seq"):
+                conn.execute(f"ALTER TABLE {power_summary} ADD COLUMN change_seq INTEGER")
+                conn.commit()
+                result["added_column"].append(power_summary)
+            result["backfilled"][power_summary] = _backfill_change_seq(conn, power_summary)
+        _exec_script(conn, "0003_power_tables.sql")
         _ensure_identity(conn)
         return result
     finally:

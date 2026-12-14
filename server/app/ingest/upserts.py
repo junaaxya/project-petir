@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models.lightning import LightningEvent, LightningMinuteSummary
 from app.models.ops import SystemEvent, WeatherQualityEvent
+from app.models.power import PowerMinuteSummary, PowerSample
 from app.models.weather import WeatherMinuteSummary, WeatherSample
 from petir_contracts import CursorStrategy, TableName
 
@@ -50,6 +51,18 @@ TABLE_SPEC: dict[str, dict[str, Any]] = {
     },
     TableName.lightning_minute_summary.value: {
         "model": LightningMinuteSummary,
+        "strategy": CursorStrategy.summary,
+        "conflict": _SUMMARY_CONFLICT,
+        "cursor_field": "change_seq",
+    },
+    TableName.power_samples.value: {
+        "model": PowerSample,
+        "strategy": CursorStrategy.append,
+        "conflict": _APPEND_CONFLICT,
+        "cursor_field": "edge_id",
+    },
+    TableName.power_minute_summary.value: {
+        "model": PowerMinuteSummary,
         "strategy": CursorStrategy.summary,
         "conflict": _SUMMARY_CONFLICT,
         "cursor_field": "change_seq",
@@ -113,7 +126,14 @@ def upsert_rows(
         if c not in spec["conflict"] and c != "id"
     }
     update_cols["synced_at_utc"] = text("now()")
-    stmt = stmt.on_conflict_do_update(index_elements=spec["conflict"], set_=update_cols)
+    if spec["strategy"] is CursorStrategy.summary:
+        stmt = stmt.on_conflict_do_update(
+            index_elements=spec["conflict"],
+            set_=update_cols,
+            where=stmt.excluded.change_seq > model.change_seq,
+        )
+    else:
+        stmt = stmt.on_conflict_do_update(index_elements=spec["conflict"], set_=update_cols)
     session.execute(stmt)
     return len(payload)
 

@@ -20,7 +20,7 @@ interface IntervalSelectorProps {
 
 export function IntervalSelector({ value, onChange, disableRaw = false }: IntervalSelectorProps) {
   return (
-    <div className="flex items-center gap-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-0.5">
+    <div className="grid w-full grid-cols-5 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 sm:w-auto" role="group" aria-label="Interval data">
       {OPTIONS.map((opt) => {
         const disabled = disableRaw && opt.value === "raw";
         return (
@@ -29,9 +29,10 @@ export function IntervalSelector({ value, onChange, disableRaw = false }: Interv
             type="button"
             disabled={disabled}
             onClick={() => onChange(opt.value)}
-            className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+            aria-pressed={value === opt.value}
+            className={`min-h-9 whitespace-nowrap rounded-lg px-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm ${
               value === opt.value
-                ? "bg-blue-600 text-white"
+                ? "bg-accent font-semibold text-slate-950"
                 : disabled
                   ? "cursor-not-allowed text-[var(--color-text-muted)] opacity-40"
                   : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"

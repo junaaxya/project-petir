@@ -31,6 +31,8 @@ from app.services.siren_audit import (
     get_pending_commands_for_node,
     list_history,
 )
+from app.services.warning import apply_command_status, pending_commands
+from petir_contracts import WarningActivationItem, WarningCommandStatusCallback
 
 router = APIRouter(prefix="/api/siren", tags=["siren"])
 SirenEnabled = Annotated[None, Depends(require_siren_enabled)]
@@ -111,8 +113,27 @@ def get_pending_siren_commands(
     session: Session = Depends(get_session),
     limit: int = Query(default=1, ge=1, le=5),
 ) -> SirenAuditPendingCommandsResponse:
+    audit = get_pending_commands_for_node(session, node=node, limit=limit)
+    remaining = max(0, limit - len(audit["items"]))
+    warning = pending_commands(session, node.node_id, remaining) if remaining else []
     return SirenAuditPendingCommandsResponse.model_validate(
-        get_pending_commands_for_node(session, node=node, limit=limit)
+        {"nodeId": node.node_id, "items": [*audit["items"], *warning]}
+    )
+
+
+@router.post(
+    "/commands/status",
+    response_model=WarningActivationItem,
+    include_in_schema=False,
+)
+def update_warning_command_status(
+    body: WarningCommandStatusCallback,
+    _enabled: SirenEnabled,
+    node: Annotated[EdgeNode, Depends(verify_node_token)],
+    session: Session = Depends(get_session),
+) -> WarningActivationItem:
+    return WarningActivationItem.model_validate(
+        apply_command_status(session, authenticated_node=node, body=body)
     )
 
 

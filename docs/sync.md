@@ -18,7 +18,7 @@ Timestamp-based cursors are unsafe on field hardware:
 
 ### append strategy (event tables)
 
-`weather_samples`, `lightning_events`, `weather_quality_events`, `system_events`.
+`weather_samples`, `power_samples`, `lightning_events`, `weather_quality_events`, `system_events`.
 
 These are append-only. The SQLite `INTEGER PRIMARY KEY AUTOINCREMENT` `id` is strictly monotonic and never reused under a single writer. We send it as `edge_id`.
 
@@ -28,7 +28,7 @@ These are append-only. The SQLite `INTEGER PRIMARY KEY AUTOINCREMENT` `id` is st
 
 ### summary strategy (late-updated minute tables)
 
-`weather_minute_summary`, `lightning_minute_summary`.
+`weather_minute_summary`, `lightning_minute_summary`, `power_minute_summary`.
 
 These rows are updated in place during the minute. A timestamp cursor is unsafe (reason 1 above). Instead each row carries a `change_seq` that is **bumped on every insert or update** by an additive trigger, so a late update to an old minute always gets a higher `change_seq` than its earlier version and is therefore re-sent.
 
@@ -82,9 +82,11 @@ Push order per run, highest to lowest:
 1. `system_events` — small, surfaces outages first.
 2. `weather_minute_summary` — drives the dashboard.
 3. `lightning_minute_summary` — status.
-4. `weather_quality_events` — audit.
-5. `lightning_events` — raw, small.
-6. `weather_samples` — raw, large; last, may be throttled.
+4. `power_minute_summary` — status daya; hanya jika `POWER_SYNC_ENABLED=true`.
+5. `weather_quality_events` — audit.
+6. `lightning_events` — raw, small.
+7. `power_samples` — raw daya; hanya jika `POWER_SYNC_ENABLED=true`.
+8. `weather_samples` — raw, large; last, may be throttled.
 
 If bandwidth is tight, `weather_samples` can lag without harming Overview/History.
 

@@ -127,3 +127,4 @@ ssh pi@raspberrypi 'cd /tmp/petir-deploy && bash scripts/bootstrap-edge.sh'
 - [Production Checklist](docs/production-checklist.md)
 - [Agent Deploy Prompt — Raspberry Pi (edge)](docs/agent-deploy-pi.md)
 - [Agent Deploy Prompt — Lab Server (server + web)](docs/agent-deploy-server.md)
+- [PETIR 2 UI/UX Redesign — Local Development](docs/petir2-ui-redesign-local.md)

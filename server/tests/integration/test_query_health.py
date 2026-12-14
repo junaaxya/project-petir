@@ -80,6 +80,7 @@ def test_health_latest_separates_node_and_stream_freshness(client, session, seed
     assert body["station_status"] == "stale"
     assert streams["weather"]["status"] == "stale"
     assert streams["lightning"]["status"] == "idle"
+    assert streams["power"]["status"] == "no_data"
     assert "system_events" not in streams
     assert set(body) == {
         "station_status",

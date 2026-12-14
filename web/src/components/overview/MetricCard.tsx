@@ -29,7 +29,7 @@ export function MetricCard({ label, value, unit, min, max, loading, emptyMessage
         <EmptyState message={emptyMessage ?? "Tidak ada data"} detail={emptyDetail} />
       ) : (
         <>
-          <p className="mt-1.5 font-mono text-lg font-semibold text-[var(--color-text)] sm:text-3xl">
+          <p className="mt-1.5 font-mono text-xl font-semibold tabular-nums text-[var(--color-text)] sm:text-2xl">
             {fmt(value)}
             <span className="ml-1 text-xs font-normal text-[var(--color-text-muted)] sm:text-base">
               {unit}

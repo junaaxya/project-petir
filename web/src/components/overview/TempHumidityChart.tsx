@@ -33,7 +33,8 @@ export function TempHumidityChart({ series, loading }: TempHumidityChartProps) {
   }
 
   const buckets = series.map((p) =>
-    new Date(p.bucket as string).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    new Date(p.bucket as string).toLocaleTimeString("id-ID", {
+                      timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }),
   );
   const temps = series.map((p) => (p.temperature_avg as number | null) ?? null);
   const humids = series.map((p) => (p.humidity_avg as number | null) ?? null);
@@ -44,36 +45,36 @@ export function TempHumidityChart({ series, loading }: TempHumidityChartProps) {
     tooltip: {
       trigger: "axis",
       backgroundColor: "#1a1d27",
-      borderColor: "#2a2d3a",
+      borderColor: "#1c3550",
       textStyle: { color: "#e2e8f0", fontSize: 12 },
     },
     legend: {
       data: ["Suhu (°C)", "Kelembapan (%)"],
-      textStyle: { color: "#94a3b8", fontSize: 11 },
+      textStyle: { color: "#8fa6bc", fontSize: 11 },
       top: 0,
       right: 0,
     },
     xAxis: {
       type: "category",
       data: buckets,
-      axisLine: { lineStyle: { color: "#2a2d3a" } },
-      axisLabel: { color: "#94a3b8", fontSize: 10 },
+      axisLine: { lineStyle: { color: "#1c3550" } },
+      axisLabel: { color: "#8fa6bc", fontSize: 10 },
       splitLine: { show: false },
     },
     yAxis: [
       {
         type: "value",
         name: "°C",
-        nameTextStyle: { color: "#94a3b8", fontSize: 10 },
-        axisLabel: { color: "#94a3b8", fontSize: 10 },
+        nameTextStyle: { color: "#8fa6bc", fontSize: 10 },
+        axisLabel: { color: "#8fa6bc", fontSize: 10 },
         axisLine: { show: false },
-        splitLine: { lineStyle: { color: "#2a2d3a" } },
+        splitLine: { lineStyle: { color: "#1c3550" } },
       },
       {
         type: "value",
         name: "%",
-        nameTextStyle: { color: "#94a3b8", fontSize: 10 },
-        axisLabel: { color: "#94a3b8", fontSize: 10 },
+        nameTextStyle: { color: "#8fa6bc", fontSize: 10 },
+        axisLabel: { color: "#8fa6bc", fontSize: 10 },
         axisLine: { show: false },
         splitLine: { show: false },
         min: 0,

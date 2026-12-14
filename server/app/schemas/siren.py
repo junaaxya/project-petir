@@ -167,8 +167,8 @@ class SirenAuditOptionsResponse(BaseModel):
 class SirenAuditPendingCommandItem(BaseModel):
     requestId: str
     nodeId: str
-    status: SirenAuditLifecycleStatus
-    command: SirenAuditCommandPayload
+    status: str
+    command: dict[str, Any]
     cooldownUntil: str
 
 

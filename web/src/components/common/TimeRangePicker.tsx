@@ -24,7 +24,7 @@ export function TimeRangePicker({ value, onChange }: TimeRangePickerProps) {
           onClick={() => onChange(opt.value)}
           className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
             value === opt.value
-              ? "bg-blue-600 text-white"
+              ? "bg-accent font-semibold text-slate-950"
               : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
           }`}
         >

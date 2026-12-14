@@ -16,6 +16,8 @@ SYSTEMD_DIR="/etc/systemd/system"
 PREFIX="${PETIR_EDGE_PREFIX:-${EDGE_DIR}}"
 VENV_PY="${PREFIX}/.venv/bin/python"
 ENV_FILE="${EDGE_DIR}/.env"
+CONTRACTS_PYTHON_DIR="${REPO_ROOT}/packages/contracts/python"
+SYNC_LATCH_PATH="${REPO_ROOT}/sync/failure.latch"
 
 # Service user/group: default to the invoking (non-root) user so the unit runs
 # as the same account that owns the repo and the live DB (e.g. pi), not root.
@@ -30,7 +32,9 @@ die() { printf '[install-edge-systemd] ERROR: %s\n' "$*" >&2; exit 1; }
 [ -f "${UNIT_SRC}/petir-sync.timer" ] || die "missing ${UNIT_SRC}/petir-sync.timer"
 [ -x "${VENV_PY}" ] || die "venv python not found at ${VENV_PY}; run bootstrap-edge.sh first"
 [ -f "${ENV_FILE}" ] || die "env file not found at ${ENV_FILE}; copy edge/.env.example to edge/.env"
+[ -d "${CONTRACTS_PYTHON_DIR}" ] || die "contracts python source not found at ${CONTRACTS_PYTHON_DIR}"
 id "${SERVICE_USER}" >/dev/null 2>&1 || die "service user does not exist: ${SERVICE_USER}"
+install -d -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" -m 0700 "$(dirname "${SYNC_LATCH_PATH}")"
 
 log "generating unit with: User=${SERVICE_USER} Group=${SERVICE_GROUP} WorkingDirectory=${EDGE_DIR}"
 
@@ -41,6 +45,8 @@ sed \
   -e "s#__EDGE_DIR__#${EDGE_DIR}#g" \
   -e "s#__VENV_PYTHON__#${VENV_PY}#g" \
   -e "s#__ENV_FILE__#${ENV_FILE}#g" \
+  -e "s#__CONTRACTS_PYTHON_DIR__#${CONTRACTS_PYTHON_DIR}#g" \
+  -e "s#__SYNC_LATCH_PATH__#${SYNC_LATCH_PATH}#g" \
   "${UNIT_SRC}/petir-sync.service.tmpl" > "${SYSTEMD_DIR}/petir-sync.service"
 chmod 0644 "${SYSTEMD_DIR}/petir-sync.service"
 

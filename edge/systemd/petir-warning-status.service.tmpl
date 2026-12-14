@@ -1,0 +1,19 @@
+[Unit]
+Description=PETIR 2 warning-device read-only heartbeat
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=__SERVICE_USER__
+Group=__SERVICE_GROUP__
+WorkingDirectory=__EDGE_DIR__
+EnvironmentFile=__ENV_FILE__
+Environment=PYTHONDONTWRITEBYTECODE=1
+# EnvironmentFile may contain a legacy PYTHONPATH; override it at process launch.
+ExecStart=/usr/bin/env PYTHONPATH=__EDGE_DIR__:__EDGE_DIR__/../packages/contracts/python __VENV_PYTHON__ -m warning_status.run
+TimeoutStartSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only

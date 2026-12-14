@@ -12,8 +12,19 @@ import type {
   LightningStatus,
   LightningEventType,
   PaginationMeta as ContractPaginationMeta,
+  PowerHistoryResponse,
+  PowerLatestResponse,
+  PowerSummaryResponse,
   QualityStatus,
   SystemLevel,
+  WarningActivationList,
+  WarningAudioCategory,
+  WarningAudioItem,
+  WarningAudioPatch,
+  WarningAutoSettings,
+  WarningDevicesResponse,
+  WarningPresetItem,
+  WarningPresetUpdate,
 } from "@contracts";
 
 export type {
@@ -25,6 +36,8 @@ export type {
 } from "@contracts";
 export type LightningEvent = LightningEventItem;
 export type PaginationMeta = ContractPaginationMeta;
+
+import { getAdminKey } from "./adminAuth";
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
 
@@ -61,8 +74,18 @@ export function shouldRetryApiRequest(failureCount: number, error: unknown): boo
   return failureCount < 2;
 }
 
+// Public read endpoints validate X-API-Key against the dashboard key, so the operator key is sent only to operator/admin routes.
+const OPERATOR_PATH_PREFIXES = ["/api/system/", "/api/health/diagnostics", "/api/ingest/", "/api/siren/", "/api/admin/", "/api/warning/"];
+
+function isOperatorPath(path: string): boolean {
+  return OPERATOR_PATH_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, init);
+  const headers = new Headers(init?.headers);
+  const adminKey = isOperatorPath(path) ? getAdminKey() : null;
+  if (adminKey && !headers.has("X-API-Key")) headers.set("X-API-Key", adminKey);
+  const res = await fetch(`${BASE}${path}`, { ...init, headers });
   if (!res.ok) {
     let code = "INTERNAL";
     let message = `HTTP ${res.status}`;
@@ -77,7 +100,17 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiRequestError(code, message, res.status);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+async function apiFetchBlob(path: string): Promise<Blob> {
+  const headers = new Headers();
+  const adminKey = getAdminKey();
+  if (adminKey) headers.set("X-API-Key", adminKey);
+  const res = await fetch(`${BASE}${path}`, { headers, cache: "no-store" });
+  if (!res.ok) throw new ApiRequestError("WARNING_AUDIO_STREAM_FAILED", `HTTP ${res.status}`, res.status);
+  return res.blob();
 }
 
 export function getWeatherLatest(node?: string): Promise<WeatherLatestResponse> {
@@ -117,6 +150,42 @@ export function getHealthLatest(node?: string): Promise<HealthLatestResponse> {
 export function getHealthDiagnostics(node?: string): Promise<import("./types").HealthDiagnosticsResponse> {
   const q = node ? `?node=${encodeURIComponent(node)}` : "";
   return apiFetch<import("./types").HealthDiagnosticsResponse>(`/api/health/diagnostics${q}`);
+}
+
+export interface PowerHistoryParams {
+  from: string;
+  to: string;
+  interval: "1m" | "5m" | "15m" | "1h";
+  node?: string;
+}
+
+function powerRangeQuery(params: Omit<PowerHistoryParams, "interval"> & { interval?: PowerHistoryParams["interval"] }) {
+  const query = new URLSearchParams({ from: params.from, to: params.to });
+  if (params.interval) query.set("interval", params.interval);
+  if (params.node) query.set("node", params.node);
+  return query.toString();
+}
+
+export function getPowerLatest(node?: string): Promise<PowerLatestResponse> {
+  const q = node ? `?node=${encodeURIComponent(node)}` : "";
+  return apiFetch<PowerLatestResponse>(`/api/power/latest${q}`);
+}
+
+export function getPowerHistory(params: PowerHistoryParams): Promise<PowerHistoryResponse> {
+  return apiFetch<PowerHistoryResponse>(`/api/power/history?${powerRangeQuery(params)}`);
+}
+
+export function getPowerSummary(params: Omit<PowerHistoryParams, "interval">): Promise<PowerSummaryResponse> {
+  return apiFetch<PowerSummaryResponse>(`/api/power/summary?${powerRangeQuery(params)}`);
+}
+
+export async function verifyAdminAccess(key?: string): Promise<void> {
+  const headers: HeadersInit = key ? { "X-API-Key": key } : {};
+  await apiFetch<SystemSummaryResponse>("/api/system/summary?scope=important", { headers });
+}
+
+export function getPowerExportUrl(params: PowerHistoryParams): string {
+  return `${BASE}/api/power/export?${powerRangeQuery(params)}`;
 }
 
 export interface LightningLatestMinute {
@@ -493,19 +562,6 @@ export interface SirenAuditHistoryResponse {
   meta: PaginationMeta;
 }
 
-export interface CreateSirenAuditPayload {
-  nodeId: string;
-  requestedBy: string;
-  durationSec: number;
-  repeats: number;
-  gapSec: number;
-  reason: string;
-}
-
-export interface CreateSirenAuditResponse extends SirenAuditHistoryItem {
-  command: SirenAuditCommandPayload;
-}
-
 export function getSirenAuditOptions(): Promise<SirenAuditOptionsResponse> {
   return apiFetch<SirenAuditOptionsResponse>("/api/siren/audit-test/options");
 }
@@ -527,12 +583,68 @@ export function getSirenAuditHistory(params: SirenAuditHistoryParams): Promise<S
   return apiFetch<SirenAuditHistoryResponse>(`/api/siren/audit-test/history${qs ? `?${qs}` : ""}`);
 }
 
-export function createSirenAuditRequest(payload: CreateSirenAuditPayload): Promise<CreateSirenAuditResponse> {
-  return apiFetch<CreateSirenAuditResponse>("/api/siren/audit-test", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
+export function getWarningDevices(node: string): Promise<WarningDevicesResponse> {
+  return apiFetch<WarningDevicesResponse>(`/api/warning/devices?node=${encodeURIComponent(node)}`);
+}
+
+export function getWarningAudio(): Promise<WarningAudioItem[]> {
+  return apiFetch<WarningAudioItem[]>("/api/warning/audio");
+}
+
+export function uploadWarningAudio(name: string, category: WarningAudioCategory, file: File): Promise<WarningAudioItem> {
+  const body = new FormData();
+  body.set("name", name);
+  body.set("category", category);
+  body.set("file", file);
+  return apiFetch<WarningAudioItem>("/api/warning/audio", { method: "POST", body });
+}
+
+export function patchWarningAudio(audioId: string, body: WarningAudioPatch): Promise<WarningAudioItem> {
+  return apiFetch<WarningAudioItem>(`/api/warning/audio/${encodeURIComponent(audioId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
+}
+
+export function replaceWarningAudio(audioId: string, file: File): Promise<WarningAudioItem> {
+  const body = new FormData();
+  body.set("file", file);
+  return apiFetch<WarningAudioItem>(`/api/warning/audio/${encodeURIComponent(audioId)}/file`, { method: "PUT", body });
+}
+
+export function deleteWarningAudio(audioId: string): Promise<void> {
+  return apiFetch<void>(`/api/warning/audio/${encodeURIComponent(audioId)}`, { method: "DELETE" });
+}
+
+export function fetchWarningAudioBlob(audioId: string): Promise<Blob> {
+  return apiFetchBlob(`/api/warning/audio/${encodeURIComponent(audioId)}/stream`);
+}
+
+export function getWarningPresets(): Promise<WarningPresetItem[]> {
+  return apiFetch<WarningPresetItem[]>("/api/warning/presets");
+}
+
+export function putWarningPreset(presetId: string, body: WarningPresetUpdate): Promise<WarningPresetItem> {
+  return apiFetch<WarningPresetItem>(`/api/warning/presets/${encodeURIComponent(presetId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function getWarningAutoSettings(node: string): Promise<WarningAutoSettings> {
+  return apiFetch<WarningAutoSettings>(`/api/warning/auto-settings?node=${encodeURIComponent(node)}`);
+}
+
+export function putWarningAutoSettings(node: string, body: WarningAutoSettings): Promise<WarningAutoSettings> {
+  return apiFetch<WarningAutoSettings>(`/api/warning/auto-settings?node=${encodeURIComponent(node)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function getWarningActivations(node: string): Promise<WarningActivationList> {
+  return apiFetch<WarningActivationList>(`/api/warning/activations?node=${encodeURIComponent(node)}&page=1&page_size=50`);
 }

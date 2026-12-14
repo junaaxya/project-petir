@@ -32,9 +32,18 @@ class Settings(BaseSettings):
     siren_audit_enabled: bool = False
     siren_audit_cooldown_seconds: int = 60
     siren_audit_operators_json: str = ""
+    warning_audio_dir: str = "/app/warning-audio"
+    warning_default_cooldown_min: int = 10
+    warning_commands_enabled: bool = False
+    warning_command_ttl_seconds: int = 120
+    warning_command_lease_seconds: int = 30
+    warning_callback_max_clock_skew_seconds: int = 60
+    warning_device_stale_seconds: int = 120
 
     rate_limit_per_node: int = 120
     rate_limit_window_seconds: int = 60
+    warning_heartbeat_rate_limit_per_node: int = 12
+    warning_heartbeat_rate_limit_window_seconds: int = 60
     invalid_bearer_max_failures: int = 10
     invalid_bearer_window_seconds: int = 60
     invalid_bearer_block_seconds: int = 300
@@ -44,6 +53,8 @@ class Settings(BaseSettings):
     export_statement_timeout_ms: int = 5_000
     query_max_page_rows: int = 10_000
     history_max_buckets: int = 10_000
+    power_stale_after_seconds: int = 120
+    power_export_max_rows: int = 10_000
     weather_raw_estimated_rows_per_minute: int = 12
     weather_raw_max_estimated_rows: int = 150_000
     quality_max_estimated_minute_rows: int = 600_000
@@ -60,6 +71,24 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_allow_origins.split(",") if o.strip()]
+
+    @field_validator(
+        "warning_command_ttl_seconds",
+        "warning_command_lease_seconds",
+        "warning_callback_max_clock_skew_seconds",
+    )
+    @classmethod
+    def validate_warning_command_timings(cls, value: int) -> int:
+        if value < 1 or value > 3600:
+            raise ValueError("warning command timing must be between 1 and 3600 seconds")
+        return value
+
+    @field_validator("warning_device_stale_seconds")
+    @classmethod
+    def validate_warning_device_stale_seconds(cls, value: int) -> int:
+        if value < 30:
+            raise ValueError("warning_device_stale_seconds must be at least 30")
+        return value
 
     @field_validator("trusted_proxy_cidrs")
     @classmethod

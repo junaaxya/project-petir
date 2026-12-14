@@ -12,7 +12,9 @@
         "lightning_events",
         "lightning_minute_summary",
         "weather_quality_events",
-        "system_events"
+        "system_events",
+        "power_samples",
+        "power_minute_summary"
       ]
     },
     "cursor_strategy": {
@@ -29,6 +31,14 @@
       "type": "string",
       "enum": ["quiet", "noise", "disturber", "activity", "saturated", "no_data"],
       "description": "Per-minute status for lightning_minute_summary.status. 'saturated' = sensor saturation (high activity beyond reliable counting)."
+    },
+    "power_sensor_health": {
+      "type": "string",
+      "enum": ["ok", "not_ready", "overflow", "error", "unavailable"]
+    },
+    "calibration_status": {
+      "type": "string",
+      "enum": ["nominal_unvalidated", "multimeter_validated", "invalid", "unknown"]
     },
     "lightning_event_type": {
       "type": "string",

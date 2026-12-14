@@ -216,10 +216,23 @@ _ingest_limiter = _SlidingWindowLimiter(
     max_requests=settings.rate_limit_per_node,
     window_seconds=settings.rate_limit_window_seconds,
 )
+_warning_heartbeat_limiter = _SlidingWindowLimiter(
+    max_requests=settings.warning_heartbeat_rate_limit_per_node,
+    window_seconds=settings.warning_heartbeat_rate_limit_window_seconds,
+)
 
 
 def check_rate_limit(node: EdgeNode) -> None:
     if not _ingest_limiter.allow(node.node_id):
         raise IngestError(
             429, "BACKPRESSURE", f"rate limit exceeded for node {node.node_id}"
+        )
+
+
+def check_warning_heartbeat_rate_limit(node: EdgeNode) -> None:
+    if not _warning_heartbeat_limiter.allow(node.node_id):
+        raise IngestError(
+            429,
+            "BACKPRESSURE",
+            f"warning heartbeat rate limit exceeded for node {node.node_id}",
         )

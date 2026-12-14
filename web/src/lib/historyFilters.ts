@@ -5,7 +5,7 @@ export const HISTORY_RANGE_OPTIONS: { label: string; value: HistoryRangePreset }
   { label: "1 minggu", value: "7d" },
   { label: "1 bulan", value: "30d" },
   { label: "1 tahun", value: "365d" },
-  { label: "Custom", value: "custom" },
+  { label: "Kustom", value: "custom" },
 ];
 
 const WIB_OFFSET_MINUTES = 7 * 60;

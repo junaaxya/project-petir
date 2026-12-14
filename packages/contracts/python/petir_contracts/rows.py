@@ -11,8 +11,10 @@ from typing import Annotated, Optional, Union
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from .enums import (
+    CalibrationStatus,
     LightningEventType,
     LightningStatus,
+    PowerSensorHealth,
     QualityStatus,
     SystemLevel,
     WeatherStatus,
@@ -143,6 +145,54 @@ class SystemEventRow(_Row):
     created_at_utc: JsonDateTime
 
 
+class PowerSampleRow(_Row):
+    edge_id: PositiveInt
+    ts_pi_utc: JsonDateTime
+    source: Optional[str] = None
+    device: Optional[str] = None
+    sensor: Optional[str] = None
+    bus_voltage_v: Optional[float] = None
+    shunt_voltage_mv: Optional[float] = None
+    current_a: Optional[float] = None
+    power_w: Optional[float] = None
+    energy_wh: Optional[float] = Field(default=None, ge=0)
+    conversion_ready: bool
+    overflow: bool
+    sensor_health: PowerSensorHealth
+    calibration_status: CalibrationStatus
+    created_at_utc: JsonDateTime
+
+
+class PowerMinuteSummaryRow(_Row):
+    change_seq: PositiveInt
+    minute_utc: JsonDateTime
+    source: str
+    device: str
+    sample_count: Optional[int] = Field(default=None, ge=0)
+    ready_count: Optional[int] = Field(default=None, ge=0)
+    overflow_count: Optional[int] = Field(default=None, ge=0)
+    invalid_count: Optional[int] = Field(default=None, ge=0)
+    bus_voltage_avg_v: Optional[float] = None
+    bus_voltage_min_v: Optional[float] = None
+    bus_voltage_max_v: Optional[float] = None
+    shunt_voltage_avg_mv: Optional[float] = None
+    shunt_voltage_min_mv: Optional[float] = None
+    shunt_voltage_max_mv: Optional[float] = None
+    current_avg_a: Optional[float] = None
+    current_min_a: Optional[float] = None
+    current_max_a: Optional[float] = None
+    power_avg_w: Optional[float] = None
+    power_min_w: Optional[float] = None
+    power_max_w: Optional[float] = None
+    energy_wh_last: Optional[float] = Field(default=None, ge=0)
+    conversion_ready: bool
+    overflow: bool
+    sensor_health: PowerSensorHealth
+    calibration_status: CalibrationStatus
+    last_sample_ts_utc: Optional[JsonDateTime] = None
+    updated_at_utc: JsonDateTime
+
+
 ROW_MODELS = {
     "weather_samples": WeatherSampleRow,
     "weather_minute_summary": WeatherMinuteSummaryRow,
@@ -150,4 +200,6 @@ ROW_MODELS = {
     "lightning_minute_summary": LightningMinuteSummaryRow,
     "weather_quality_events": WeatherQualityEventRow,
     "system_events": SystemEventRow,
+    "power_samples": PowerSampleRow,
+    "power_minute_summary": PowerMinuteSummaryRow,
 }

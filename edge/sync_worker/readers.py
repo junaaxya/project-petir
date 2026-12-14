@@ -22,7 +22,10 @@ def _row_to_dict(
     for col in columns:
         out[col] = raw[col]
     if cfg.strategy is CursorStrategy.append:
-        out["edge_id"] = raw["id"]
+        # Legacy collector tables use `id`, while power_samples persists its
+        # source cursor as `edge_id`. Normalize both schemas to the contract.
+        source_cursor_col = "edge_id" if "edge_id" in raw.keys() else "id"
+        out["edge_id"] = raw[source_cursor_col]
         out.pop("id", None)
     else:
         out["change_seq"] = raw["change_seq"]
@@ -40,8 +43,12 @@ def read_rows(
 ) -> list[dict[str, Any]]:
     conn.row_factory = sqlite3.Row
     cols = _table_columns(conn, cfg.source_table)
+    # New telemetry tables are optional until their edge migration and collector
+    # are enabled. A 2.3 worker must remain safe against a 2.2 SQLite database.
+    if not cols:
+        return []
     if cfg.strategy is CursorStrategy.append:
-        order_col = "id"
+        order_col = "edge_id" if "edge_id" in cols else "id"
         select_cols = sorted(cols)
     else:
         order_col = "change_seq"

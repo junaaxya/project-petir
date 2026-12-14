@@ -77,6 +77,65 @@ systemctl is-active weather-ingest.service lightning-ingest.service
 
 On the server, confirm data is arriving: the dashboard Health page (or `GET /api/ingest/runs`) should show recent runs for this `NODE_ID` with advancing cursors.
 
+## Peringatan perangkat: heartbeat read-only
+
+Bagian ini hanya berlaku setelah backend yang menyediakan `POST /api/warning/devices/heartbeat`
+sudah berjalan. Endpoint ini menerima **node token** yang sama dengan sinkronisasi edge,
+namun memiliki rate limit tersendiri. Ia tidak pernah mengambil antrean command atau melakukan
+aktuasi.
+
+### Prasyarat dan konfigurasi
+
+1. Checkout Pi harus berada pada commit yang sudah diverifikasi dan memuat `edge/warning_status/`,
+   `edge/systemd/petir-warning-status.*`, serta `scripts/install-warning-status-systemd.sh`.
+2. `edge/.env` harus berada pada filesystem lokal Pi, dimiliki user service (mis. `pi`), dan mode
+   **0600**. Jangan membuat, mencetak, atau mengirim `NODE_TOKEN` melalui terminal/log/chat.
+3. Isi endpoint hanya melalui jalur HTTPS server yang telah digunakan edge:
+
+   ```bash
+   WARNING_STATUS_ENABLED=true
+   WARNING_STATUS_SERVER_URL=https://api.example.invalid
+   WARNING_STATUS_NODE_ID=petir2-nelayan-01
+   WARNING_STATUS_INTERVAL_S=30
+   EDGE_WARNING_ACTUATION_ENABLED=false
+   ```
+
+   Ganti URL contoh dengan endpoint produksi yang telah diverifikasi. Jangan menaruh token pada
+   file systemd; reporter mengambilnya dari `.env` yang sudah ada.
+
+### Instalasi additive dan verifikasi
+
+```bash
+# Validasi mode/owner tanpa menampilkan secret
+stat -c '%U %a %n' edge/.env
+
+# Instal hanya timer heartbeat; tidak menyentuh petir2-sync atau collector
+sudo scripts/install-warning-status-systemd.sh
+
+# Pastikan collector dan sync yang sudah ada tetap active
+systemctl is-active petir2-lightning-collector.service petir2-sync.timer
+
+# Cek timer baru dan satu log run. Jangan menjalankan command sirene/pending endpoint.
+systemctl list-timers petir-warning-status.timer --no-pager
+journalctl -u petir-warning-status.service -n 30 --no-pager
+```
+
+Reporter hanya mengamati collector, `/proc/asound/cards`, dan keberadaan gpiochip. Ia tidak
+menguji relay/FORT/speaker secara fisik, tidak playback audio, serta tidak mengubah GPIO. Di
+server, verifikasi dengan GET admin `/api/warning/devices?node=petir2-nelayan-01`; kelima device
+harus memiliki `updatedAt` terbaru, sementara perangkat yang tidak diuji tetap `unknown`.
+
+### Rollback heartbeat
+
+Jika endpoint/error timer bermasalah, hentikan hanya timer heartbeat baru:
+
+```bash
+sudo systemctl disable --now petir-warning-status.timer
+```
+
+Collector dan `petir2-sync.timer` harus tetap berjalan. Setelah disabled, status di UI akan
+berubah `unknown` paling lambat pada batas stale backend (default 120 detik).
+
 ## Rollback
 
 Stop the new timer (the existing ingest services are unaffected):
@@ -97,13 +156,25 @@ To revert the additive DB objects, follow the rollback section in [edge-migratio
 ## Operational notes
 
 - The worker is single-run: each timer tick runs one cycle and exits. There is no long-lived daemon.
+- `SYNC_RUN_DEADLINE_S` is a hard wall-clock limit over the complete run,
+  including local reads, all HTTP attempts, retry backoff, receipt reconciliation,
+  and terminal accounting. The installed unit has `TimeoutStartSec=90`; source
+  validation caps the configured deadline at `60` seconds, reserving 30 seconds
+  for ambiguity latching and terminal SQLite writes (default `45`).
+- The installer sets `SYNC_RUNTIME_ROOT` to the release's exact `edge/` directory
+  and launches with a replacement `PYTHONPATH` containing only that edge source
+  and its checked-out contracts. The worker rejects a mismatched imported source.
+- The installer also installs a `ConditionPathExists=!…/sync/failure.latch` guard.
+  A hard-deadline expiry writes that latch atomically because the POST/receipt
+  outcome is ambiguous. Timer ticks then skip automatically: reconcile server
+  state and remove the latch only through an approved recovery procedure.
 - The cursor only advances after a 2xx ACK, so a server outage simply pauses progress; the next tick resumes from the last checkpoint.
 - Logs: `journalctl -u petir-sync.service`. Each run also writes a row to the local `sync_runs` table in the edge DB.
 - In strict first-sync mode, a timeout is recorded as an ambiguous outcome and is
-  not replayed within that run: the server may already have committed it. The
-  worker stops with the cursor unchanged and logs only the table and local/server
-  cursor state. Verify server state before manually retrying; tokens and row data
-  are never included in this diagnostic.
+  never replayed automatically: the server may already have committed it. The
+  failure latch blocks later timer ticks with the cursor unchanged. Verify server
+  state before an approved manual recovery; tokens and row data are never
+  included in this diagnostic.
 - `MAX_RETRIES` counts retries after the initial request. `MAX_RETRIES=0` makes
   exactly one request. Strict-mode ambiguous timeouts bypass retries; ordinary
   connection failures and retryable 5xx responses retain bounded retry behavior.

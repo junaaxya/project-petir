@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useMemo } from "react";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useHealth } from "@/hooks/useHealth";
 import { useLightningLatest } from "@/hooks/useLightningLatest";
@@ -29,13 +30,14 @@ import {
 import { isRealtimeUnavailable, realtimeSnapshotDetail } from "@/lib/realtime";
 import { lightningStatusLabel, nodeStatusLabel } from "@/lib/uiLabels";
 import { exportLightningEvents } from "@/lib/api";
+import { DEFAULT_NODE_ID, nodeLabel } from "@/lib/station";
 
 function LightningPageContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const node = searchParams.get("node") ?? "";
+  const node = searchParams.get("node") || DEFAULT_NODE_ID;
   const rangePreset = parseHistoryRangePreset(searchParams.get("range"));
   const page = parsePositiveInt(searchParams.get("page"), 1);
 
@@ -107,12 +109,26 @@ function LightningPageContent() {
   const items = events?.items ?? [];
 
 
+  const scrolledToEvents = useRef(false);
+  useEffect(() => {
+    const pending = eventsLoading || historyLoading || latestLoading || healthLoading;
+    if (scrolledToEvents.current || pending || window.location.hash !== "#riwayat-kejadian") return;
+    scrolledToEvents.current = true;
+    const scroll = () => document.getElementById("riwayat-kejadian")?.scrollIntoView({ block: "start" });
+    scroll();
+    // Charts above the list finish sizing after data arrives; re-align once they settle.
+    const timers = [300, 900].map((ms) => window.setTimeout(scroll, ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [eventsLoading, historyLoading, latestLoading, healthLoading]);
+
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <h1 className="text-lg font-semibold text-[var(--color-text)]">Petir</h1>
-        <NodeSelect value={node} onChange={(value) => setQuery({ node: value || null, page: "1" })} />
-      </div>
+    <div className="flex flex-col gap-6 sm:gap-8">
+      <PageHeader
+        eyebrow="Petir"
+        title="Aktivitas Petir"
+        description="Status sensor petir, ringkasan aktivitas, dan rekaman kejadian pada rentang waktu terpilih."
+        actions={<NodeSelect value={node} onChange={(value) => setQuery({ node: value || null, page: "1" })} />}
+      />
 
       <HistoryFilterBar
         preset={rangePreset}
@@ -159,15 +175,16 @@ function LightningPageContent() {
           )}
         </div>
         {latest?.minute && (
-          <div className="flex flex-col gap-0.5 text-right">
+          <div className="flex flex-col gap-0.5 sm:text-right">
             <span className="text-xs text-[var(--color-text-muted)]">
-              {latest.node_id ? `Lokasi sensor: ${latest.node_id}` : ""}
+              {latest.node_id ? `Lokasi sensor: ${nodeLabel(latest.node_id)}` : ""}
             </span>
             <span className="text-xs text-[var(--color-text-muted)]">
               {realtimeUnavailable
                 ? (snapshotDetail ?? "Data terakhir tersedia")
                 : latest.minute.minute_utc
-                  ? `Diperbarui: ${new Date(latest.minute.minute_utc).toLocaleString([], { hour: "2-digit", minute: "2-digit" })}`
+                  ? `Diperbarui: ${new Date(latest.minute.minute_utc).toLocaleString("id-ID", {
+    timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" })}`
                   : ""}
             </span>
           </div>
@@ -216,6 +233,7 @@ function LightningPageContent() {
         <ActivityTimeline series={series} loading={historyLoading} interval={historyInterval} />
       )}
 
+      <div id="riwayat-kejadian" className="scroll-mt-32 sm:scroll-mt-24">
       {eventsQuery.isError ? (
         <QueryErrorState error={eventsQuery.error} onRetry={() => eventsQuery.refetch()} label="Rekaman petir" />
       ) : (
@@ -232,6 +250,7 @@ function LightningPageContent() {
         detail="Grafik aktivitas memakai ringkasan per menit; daftar ini menampilkan rekaman individual sensor pada halaman saat ini."
       />
       )}
+      </div>
 
     </div>
   );

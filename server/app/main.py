@@ -10,9 +10,11 @@ from app.query.forecast import router as forecast_router
 from app.query.admin import router as admin_router
 from app.query.health import router as health_router
 from app.query.lightning import router as lightning_router
+from app.query.power import router as power_router
 from app.query.siren import router as siren_router
 from app.query.system import router as system_router
 from app.query.weather import router as weather_router
+from app.query.warning import router as warning_router
 from app.settings import settings
 
 def create_app() -> FastAPI:
@@ -62,10 +64,12 @@ def create_app() -> FastAPI:
     app.include_router(ingest_router)
     app.include_router(weather_router)
     app.include_router(lightning_router)
+    app.include_router(power_router)
     app.include_router(system_router)
     app.include_router(health_router)
     app.include_router(forecast_router)
     app.include_router(siren_router)
+    app.include_router(warning_router)
     app.include_router(admin_router)
     return app
 
