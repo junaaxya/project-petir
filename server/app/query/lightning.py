@@ -7,10 +7,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
-from petir_contracts import (
-    LightningEventsExportResponse,
-    LightningEventsResponse,
-)
+from petir_contracts import LightningEventsResponse
 
 from app.db import get_session
 from app.models.lightning import LightningEvent, LightningMinuteSummary
@@ -97,7 +94,6 @@ _NUMERIC_AGG = {
     "max_energy_raw": "max",
 }
 
-_EXPORT_MAX_ITEMS = 10_000
 _INTERVAL_SECONDS = {"raw": 60, "1m": 60, "5m": 300, "15m": 900, "1h": 3600}
 
 
@@ -115,19 +111,15 @@ def _validate_history_cost(from_dt: datetime, to_dt: datetime, interval: str) ->
     )
 
 
-def _validate_event_cost(from_dt: datetime, to_dt: datetime, *, export: bool) -> None:
+def _validate_event_cost(from_dt: datetime, to_dt: datetime) -> None:
     rows_per_minute = settings.lightning_event_estimated_rows_per_minute
     validate_estimated_cost(
         from_dt,
         to_dt,
         QueryCostLimit(
             unit_seconds=max(1, 60 // rows_per_minute),
-            max_units=(
-                settings.lightning_export_max_estimated_rows
-                if export
-                else settings.lightning_event_max_estimated_rows
-            ),
-            max_span=timedelta(days=31 if export else 90),
+            max_units=settings.lightning_event_max_estimated_rows,
+            max_span=timedelta(days=90),
         ),
     )
 
@@ -225,7 +217,7 @@ def lightning_events(
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     from_dt, to_dt = parse_range(from_, to, "1h")
-    _validate_event_cost(from_dt, to_dt, export=False)
+    _validate_event_cost(from_dt, to_dt)
     validate_page_window(
         page=page, page_size=page_size, max_rows=settings.query_max_page_rows
     )
@@ -273,49 +265,6 @@ def lightning_events(
             "has_next": current_page < total_pages,
             "requested_limit": limit,
         },
-    }
-
-
-@router.get(
-    "/events/export",
-    response_model=LightningEventsExportResponse,
-    response_model_exclude_none=True,
-)
-def export_lightning_events(
-    from_: Optional[str] = Query(default=None, alias="from"),
-    to: Optional[str] = Query(default=None),
-    event_type: Optional[str] = Query(default=None),
-    node: Optional[str] = Query(default=None),
-    session: Session = Depends(get_session),
-) -> dict[str, Any]:
-    from_dt, to_dt = parse_range(from_, to, "1h")
-    _validate_event_cost(from_dt, to_dt, export=True)
-    apply_statement_timeout(session, settings.export_statement_timeout_ms)
-    stmt = (
-        select(LightningEvent)
-        .where(LightningEvent.ts_pi_utc >= from_dt)
-        .where(LightningEvent.ts_pi_utc < to_dt)
-        .order_by(LightningEvent.ts_pi_utc.desc())
-        .limit(_EXPORT_MAX_ITEMS + 1)
-    )
-    if node:
-        stmt = stmt.where(LightningEvent.node_id == node)
-    if event_type:
-        stmt = stmt.where(LightningEvent.event_type == event_type)
-
-    rows = session.execute(stmt).scalars().all()
-    if len(rows) > _EXPORT_MAX_ITEMS:
-        raise HTTPException(
-            status_code=413,
-            detail={
-                "code": "EXPORT_TOO_LARGE",
-                "message": f"export exceeds {_EXPORT_MAX_ITEMS} events; narrow the date range",
-            },
-        )
-    return {
-        "node_id": node,
-        "items": [_event_to_dict(row) for row in rows],
-        "meta": {"count": len(rows), "scope": "all_filtered"},
     }
 
 

@@ -53,7 +53,7 @@ Edge menyimpan `accepted_cursor` server secara verbatim. Rejected row tidak bole
 - `GET /api/power/latest?node=`: state dan reading terbaru;
 - `GET /api/power/history?from=&to=&interval=&node=`: seri bounded/downsampled;
 - `GET /api/power/summary?from=&to=&node=`: min/avg/max dan delta counter energi;
-- `GET /api/power/export?from=&to=&interval=&node=`: CSV bounded, mengikuti interval tampilan, dan node-isolated.
+- ekspor data tidak tersedia pada dashboard publik; pemohon diarahkan ke LabKom melalui Contact Us.
 
 API menggunakan auth/read-path dan node resolution existing. Range, interval, dan jumlah point mengikuti bounds query existing. Empty range mengembalikan 200 dengan seri kosong; tidak membuat data sintetis.
 
@@ -66,7 +66,8 @@ Route `/power` mengambil API aktual. Halaman menampilkan:
 - sensor availability, freshness/last update, sensor health, calibration;
 - voltage, current, power, energy;
 - min/average/max dan energy consumed untuk rentang;
-- grafik historis, tabel WIB, interval, node filter, dan CSV export;
+- grafik historis, tabel WIB, interval, dan node filter;
+- akses export data melalui permintaan resmi ke LabKom/Contact Us;
 - disclaimer kalibrasi nominal dan adaptor AC sementara.
 
 ## Server-first rollout

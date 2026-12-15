@@ -50,17 +50,14 @@ class Settings(BaseSettings):
     invalid_bearer_max_clients: int = 10_000
     trusted_proxy_cidrs: str = ""
     query_statement_timeout_ms: int = 3_000
-    export_statement_timeout_ms: int = 5_000
     query_max_page_rows: int = 10_000
     history_max_buckets: int = 10_000
     power_stale_after_seconds: int = 120
-    power_export_max_rows: int = 10_000
     weather_raw_estimated_rows_per_minute: int = 12
     weather_raw_max_estimated_rows: int = 150_000
     quality_max_estimated_minute_rows: int = 600_000
     lightning_event_estimated_rows_per_minute: int = 2
     lightning_event_max_estimated_rows: int = 300_000
-    lightning_export_max_estimated_rows: int = 100_000
     availability_check_enabled: bool = True
     availability_recovery_status: str = "fresh"
     availability_server_event_epoch: str = "00000000-0000-0000-0000-000000000001"

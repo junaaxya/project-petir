@@ -11,7 +11,8 @@ import { QueryErrorState } from "@/components/common/QueryState";
 import { PowerMetricChart } from "@/components/power/PowerMetricChart";
 import { usePowerLatest } from "@/hooks/usePowerLatest";
 import { usePowerHistory, usePowerSummary } from "@/hooks/usePowerHistory";
-import { getPowerExportUrl, type PowerHistoryParams } from "@/lib/api";
+import { type PowerHistoryParams } from "@/lib/api";
+import { ExportAccessGate } from "@/components/common/ExportAccessGate";
 import { dateRangeToApiRange, normalizeDateRange, parseHistoryRangePreset, presetToDateRange, type HistoryRangePreset } from "@/lib/historyFilters";
 import type { PowerAvailability, PowerMetricSummary } from "@contracts";
 
@@ -91,7 +92,7 @@ function PowerPageContent() {
 
     <div className="flex flex-col gap-3">
       <HistoryFilterBar preset={preset} fromDate={fromDate} toDate={toDate} onPresetChange={onPreset} onFromDateChange={(value) => setQuery({ range: "custom", from_date: value, to_date: toDate })} onToDateChange={(value) => setQuery({ range: "custom", from_date: fromDate, to_date: value })} />
-      <div className="flex flex-wrap items-center gap-2"><label htmlFor="power-interval" className="text-xs text-[var(--color-text-muted)]">Interval</label><select id="power-interval" value={interval} onChange={(event) => setQuery({ interval: event.target.value })} className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm"><option value="1m">1 menit</option><option value="5m">5 menit</option><option value="15m">15 menit</option><option value="1h">1 jam</option></select><a href={getPowerExportUrl(historyParams)} className="ml-auto rounded-md border border-[var(--color-border)] px-3 py-2 text-sm font-medium hover:bg-[var(--color-surface)]">Ekspor CSV</a></div>
+      <div className="flex flex-wrap items-center gap-2"><label htmlFor="power-interval" className="text-xs text-[var(--color-text-muted)]">Interval</label><select id="power-interval" value={interval} onChange={(event) => setQuery({ interval: event.target.value })} className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm"><option value="1m">1 menit</option><option value="5m">5 menit</option><option value="15m">15 menit</option><option value="1h">1 jam</option></select><div className="ml-auto"><ExportAccessGate /></div></div>
     </div>
 
     {(history.isError || summary.isError) ? <QueryErrorState error={history.error ?? summary.error} onRetry={() => { void history.refetch(); void summary.refetch(); }} label="Riwayat daya" /> : null}

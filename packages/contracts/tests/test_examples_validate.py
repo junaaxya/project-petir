@@ -14,7 +14,6 @@ from petir_contracts import (
     CONTRACT_VERSION,
     ROW_MODELS,
     DailyForecastResponse,
-    LightningEventsExportResponse,
     LightningEventsResponse,
     SyncBatchEnvelope,
     TableName,
@@ -83,15 +82,6 @@ def test_query_response_schemas_and_models_are_valid():
                 },
             },
             LightningEventsResponse,
-        ),
-        (
-            "lightning_events_export_response.json",
-            {
-                "node_id": None,
-                "items": [event],
-                "meta": {"count": 1, "scope": "all_filtered"},
-            },
-            LightningEventsExportResponse,
         ),
     ]
 

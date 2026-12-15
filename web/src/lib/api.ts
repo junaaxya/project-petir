@@ -7,7 +7,6 @@ import type {
   ApiError,
   DailyForecastResponse,
   LightningEventItem,
-  LightningEventsExportResponse,
   LightningEventsResponse,
   LightningStatus,
   LightningEventType,
@@ -31,7 +30,6 @@ export type {
   DailyForecastItem,
   DailyForecastLevel,
   DailyForecastResponse,
-  LightningEventsExportResponse,
   LightningEventsResponse,
 } from "@contracts";
 export type LightningEvent = LightningEventItem;
@@ -184,10 +182,6 @@ export async function verifyAdminAccess(key?: string): Promise<void> {
   await apiFetch<SystemSummaryResponse>("/api/system/summary?scope=important", { headers });
 }
 
-export function getPowerExportUrl(params: PowerHistoryParams): string {
-  return `${BASE}/api/power/export?${powerRangeQuery(params)}`;
-}
-
 export interface LightningLatestMinute {
   minute_utc: string;
   source: string;
@@ -250,16 +244,6 @@ export function getLightningEvents(params: LightningEventsParams): Promise<Light
   if (params.page_size != null) p.set("page_size", String(params.page_size));
   const qs = p.toString();
   return apiFetch<LightningEventsResponse>(`/api/lightning/events${qs ? `?${qs}` : ""}`);
-}
-
-export function exportLightningEvents(params: LightningEventsParams): Promise<LightningEventsExportResponse> {
-  const p = new URLSearchParams();
-  if (params.from) p.set("from", params.from);
-  if (params.to) p.set("to", params.to);
-  if (params.event_type) p.set("event_type", params.event_type);
-  if (params.node) p.set("node", params.node);
-  const qs = p.toString();
-  return apiFetch<LightningEventsExportResponse>(`/api/lightning/events/export${qs ? `?${qs}` : ""}`);
 }
 
 export function getLatestLightningEvents(params: Pick<LightningEventsParams, "node" | "page_size"> = {}): Promise<LightningEventsResponse> {

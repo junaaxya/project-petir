@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import csv
-import io
 from collections import defaultdict
 from datetime import datetime, timezone
 from math import ceil
 from typing import Any, Optional
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -308,46 +304,3 @@ def power_summary(
         },
         "energy_wh": {"first": first_energy, "last": last_energy, "consumed": consumed},
     }
-
-
-def _fixed(value: float | None, digits: int) -> str:
-    return "" if value is None else f"{value:.{digits}f}"
-
-
-@router.get("/export", response_class=StreamingResponse)
-def power_export(
-    from_: Optional[str] = Query(default=None, alias="from"), to: Optional[str] = Query(default=None),
-    interval: str = Query(default="1m"),
-    node: Optional[str] = Query(default=None), session: Session = Depends(get_session),
-) -> StreamingResponse:
-    if interval not in _INTERVAL_SECONDS:
-        raise HTTPException(status_code=400, detail={"code": "BAD_PARAM", "message": "power export supports 1m, 5m, 15m, or 1h"})
-    start, end = parse_range(from_, to, interval)
-    apply_statement_timeout(session, settings.export_statement_timeout_ms)
-    node = _resolve_node_id(session, node)
-    items = [] if node is None else _history_buckets(session, node, start, end, interval)
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
-        "waktu_wib", "tegangan_rata_rata_v", "arus_rata_rata_a", "daya_rata_rata_w",
-        "energi_terakhir_wh", "sample_count", "ready_count", "overflow_count",
-        "invalid_count", "availability", "sensor_health", "calibration_status",
-    ])
-    wib = ZoneInfo("Asia/Jakarta")
-    for item in items:
-        bucket = datetime.fromisoformat(item["bucket"]).astimezone(wib).isoformat()
-        writer.writerow([
-            bucket,
-            _fixed(item["bus_voltage_avg_v"], 2),
-            _fixed(item["current_avg_a"], 3),
-            _fixed(item["power_avg_w"], 2),
-            _fixed(item["energy_wh_last"], 2),
-            item["sample_count"], item["ready_count"], item["overflow_count"], item["invalid_count"],
-            item["availability"], item["sensor_health"], item["calibration_status"],
-        ])
-    filename = f"power-{start.date().isoformat()}-{end.date().isoformat()}.csv"
-    return StreamingResponse(
-        iter(["\ufeff" + output.getvalue()]),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )

@@ -82,14 +82,3 @@ class LightningEventsResponse(_QueryModel):
     node_id: str | None
     items: list[LightningEventItem]
     meta: PaginationMeta
-
-
-class LightningEventsExportMeta(_QueryModel):
-    count: NonNegativeInt
-    scope: Literal["all_filtered"]
-
-
-class LightningEventsExportResponse(_QueryModel):
-    node_id: str | None
-    items: list[LightningEventItem]
-    meta: LightningEventsExportMeta

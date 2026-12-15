@@ -1,11 +1,10 @@
 "use client";
 
 import type { LightningEvent, PaginationMeta } from "@/lib/api";
-import { ApiRequestError } from "@/lib/api";
 import type { LightningEventType } from "@contracts";
-import { useState } from "react";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Card } from "@/components/common/Card";
+import { ExportAccessGate } from "@/components/common/ExportAccessGate";
 import { PaginationControls } from "@/components/common/PaginationControls";
 
 function fmtTs(ts: string): string {
@@ -31,82 +30,16 @@ const EVENT_TYPE_COLORS: Record<LightningEventType, string> = {
   noise: "text-slate-400",
 };
 
-const CSV_COLUMNS: { key: keyof LightningEvent; label: string }[] = [
-  { key: "ts_pi_utc", label: "Waktu" },
-  { key: "event_type", label: "Tipe" },
-  { key: "distance_km", label: "Jarak (km)" },
-  { key: "energy_raw", label: "Energi" },
-  { key: "noise_level", label: "Tingkat Derau" },
-];
-
-function formatWib(ts: string): string {
-  return new Intl.DateTimeFormat("id-ID", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).format(new Date(ts));
-}
-
-function csvValue(value: unknown): string {
-  const text = String(value ?? "");
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
-function exportCsv(events: LightningEvent[]) {
-  const disclosedColumns = CSV_COLUMNS.filter((column) =>
-    events.some((event) => Object.prototype.hasOwnProperty.call(event, column.key)),
-  );
-  const valueColumns = disclosedColumns.filter((column) => column.key !== "ts_pi_utc");
-  const header = ["Waktu WIB", "Waktu UTC", ...valueColumns.map((c) => c.label)].join(",");
-  const rows = events.map((event) => [
-    formatWib(event.ts_pi_utc),
-    event.ts_pi_utc,
-    ...valueColumns.map((column) => event[column.key]),
-  ].map(csvValue).join(","));
-  const csv = [header, ...rows].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `lightning-events-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 interface LightningEventsTableProps {
   items: LightningEvent[];
   loading: boolean;
   pagination?: PaginationMeta | null;
   onPageChange?: (page: number) => void;
-  onExport?: () => Promise<LightningEvent[]>;
   title?: string;
   detail?: string;
 }
 
-export function LightningEventsTable({ items, loading, pagination = null, onPageChange, onExport, title = "Daftar Kejadian Individual", detail = "Hanya sambaran petir yang tercatat sebagai kejadian individual" }: LightningEventsTableProps) {
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
-
-  const handleExport = async () => {
-    setExporting(true);
-    setExportError(null);
-    try {
-      exportCsv(onExport ? await onExport() : items);
-    } catch (error) {
-      if (error instanceof ApiRequestError && error.code === "EXPORT_TOO_LARGE") {
-        setExportError("Hasil melebihi batas ekspor 10.000 kejadian. Persempit rentang tanggal atau filter, lalu coba lagi.");
-      } else {
-        setExportError("Ekspor gagal disiapkan. Coba lagi atau persempit rentang tanggal.");
-      }
-    } finally {
-      setExporting(false);
-    }
-  };
+export function LightningEventsTable({ items, loading, pagination = null, onPageChange, title = "Daftar Kejadian Individual", detail = "Hanya sambaran petir yang tercatat sebagai kejadian individual" }: LightningEventsTableProps) {
 
   if (loading) {
     return (
@@ -128,21 +61,8 @@ export function LightningEventsTable({ items, loading, pagination = null, onPage
             {detail}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleExport()}
-          disabled={items.length === 0 || exporting}
-          className="shrink-0 self-start rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-text)] transition-colors hover:border-sea hover:text-sea disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[var(--color-border)] disabled:hover:text-[var(--color-text)] sm:self-auto sm:py-1"
-        >
-          {exporting ? "Menyiapkan CSV..." : onExport ? "Ekspor semua (maks. 10.000)" : "Ekspor halaman ini"}
-        </button>
+        <ExportAccessGate />
       </div>
-
-      {exportError && (
-        <p role="alert" className="mb-3 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-          {exportError}
-        </p>
-      )}
 
       {items.length === 0 ? (
         <EmptyState message="Belum ada sambaran" detail="Sensor belum mendeteksi sambaran petir. Info gangguan dan derau tersedia di tabel ringkasan di atas." />

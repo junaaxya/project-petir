@@ -11,7 +11,8 @@ Two separated paths:
 
 - `from` / `to` — ISO-8601. Default `to = now`, `from = now - 24h`.
 - `node` — node id. Defaults to the single active node.
-- `interval` — generally one of `raw`, `1m`, `5m`, `15m`, `1h`; Power history/export intentionally support only `1m`, `5m`, `15m`, and `1h`.
+- `interval` — generally one of `raw`, `1m`, `5m`, `15m`, `1h`; Power history intentionally supports only `1m`, `5m`, `15m`, and `1h`.
+- Ekspor data publik tidak tersedia. Pemohon data harus menghubungi LabKom melalui halaman Contact Us.
 - Pagination — `limit` (<= 1000) plus opaque `cursor`.
 - Empty range returns `200` with `series: []` or `items: []`, never an error.
 
@@ -100,7 +101,6 @@ Params: `node?`, `status?`, `limit`. Returns recent `sync_runs`.
 | `GET /api/power/latest` | `node?` | reading terbaru dan state `available`, `unavailable`, `not_ready`, `stale`, atau `overflow` |
 | `GET /api/power/history` | `from,to,interval,node?` | seri tegangan, arus, daya, energi, dan status sensor |
 | `GET /api/power/summary` | `from,to,node?` | min/average/max dan konsumsi energi dalam rentang |
-| `GET /api/power/export` | `from,to,interval,node?` | CSV terikat rentang/interval dan terisolasi per node |
 | `GET /api/system/summary` | `from?,to?,node?` | counts per level/event_type + recent errors |
 
 Rainfall semantics are source-specific: WS3 `rain_mm` is rainfall over the

@@ -29,7 +29,6 @@ import {
 } from "@/lib/historyFilters";
 import { isRealtimeUnavailable, realtimeSnapshotDetail } from "@/lib/realtime";
 import { lightningStatusLabel, nodeStatusLabel } from "@/lib/uiLabels";
-import { exportLightningEvents } from "@/lib/api";
 import { DEFAULT_NODE_ID, nodeLabel } from "@/lib/station";
 
 function LightningPageContent() {
@@ -242,10 +241,6 @@ function LightningPageContent() {
         loading={eventsLoading}
         pagination={events?.meta ?? null}
         onPageChange={(nextPage) => setQuery({ page: String(nextPage) })}
-        onExport={async () => {
-          const result = await exportLightningEvents({ from, to, node: nodeParam });
-          return result.items;
-        }}
         title="Rekaman Event Sensor"
         detail="Grafik aktivitas memakai ringkasan per menit; daftar ini menampilkan rekaman individual sensor pada halaman saat ini."
       />

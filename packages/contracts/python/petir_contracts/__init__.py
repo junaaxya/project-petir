@@ -43,7 +43,6 @@ from .query import (
     ForecastLevel,
     ForecastStatus,
     LightningEventItem,
-    LightningEventsExportResponse,
     LightningEventsResponse,
     PaginationMeta,
 )
@@ -101,7 +100,6 @@ __all__ = [
     "ForecastLevel",
     "ForecastStatus",
     "LightningEventItem",
-    "LightningEventsExportResponse",
     "LightningEventsResponse",
     "PaginationMeta",
     "WarningActivationCreate",

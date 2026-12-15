@@ -119,7 +119,7 @@ Consumes the read API only. Five pages: Overview, Weather History, Lightning, He
 ## Roadmap
 
 - **Phase 1 (MVP):** contracts + central schema; ingest for `weather_minute_summary` + `system_events`; edge worker for those two; read API `health/latest`, `weather/latest`, `weather/history`; Overview page. Exit: Pi data visible on the server Overview, survives a disconnect.
-- **Phase 2:** sync `weather_samples` + `weather_quality_events`; downsampling, wind-rose; Weather History page + CSV export.
+- **Phase 2:** sync `weather_samples` + `weather_quality_events`; downsampling, wind-rose; Weather History page dengan akses export melalui permintaan LabKom.
 - **Phase 3:** sync `lightning_*`; Lightning (status-first), Health, Quality pages; `/ingest/runs`, sync-lag monitoring.
 - **Phase 4:** dashboard auth, rate limiting, alerting; TimescaleDB + retention if needed; hooks for anomaly detection and lightning risk scoring.
 

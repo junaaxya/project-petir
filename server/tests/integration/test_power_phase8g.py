@@ -164,7 +164,7 @@ def test_power_latest_distinguishes_zero_not_ready_overflow_and_stale(client, se
 
 def test_power_read_endpoints_reject_unknown_or_traversal_node(client):
     for node in ("missing-node", "../../etc"):
-        for endpoint in ("latest", "history", "summary", "export"):
+        for endpoint in ("latest", "history", "summary"):
             response = client.get(
                 f"/api/power/{endpoint}",
                 params={"node": node, "from": "2026-11-28T00:00:00Z", "to": "2026-11-29T00:00:00Z"},
@@ -211,15 +211,8 @@ def test_power_history_summary_export_are_real_and_bounded(client, session):
     assert abs(energy["first"] - 0.1) < 1e-12
     assert abs(energy["last"] - 0.3) < 1e-12
     assert abs(energy["consumed"] - 0.2) < 1e-12
-    exported=client.get("/api/power/export", params={"from": params["from"], "to": params["to"]})
-    assert exported.status_code == 200
-    assert exported.headers["content-type"].startswith("text/csv")
-    assert exported.headers["content-disposition"].startswith("attachment;")
-    lines = exported.text.lstrip("\ufeff").splitlines()
-    assert len(lines) == 4
-    assert lines[0].startswith("waktu_wib,tegangan_rata_rata_v")
-    assert "+07:00,5.00,0.200,1.00,0.10" in lines[1]
-    assert "nominal_unvalidated" in lines[1]
+    exported = client.get("/api/power/export", params={"from": params["from"], "to": params["to"]})
+    assert exported.status_code == 404
 
     annual = {"from": "2025-11-28T00:00:00Z", "to": "2026-11-29T00:00:00Z", "interval": "1h"}
     annual_history = client.get("/api/power/history", params=annual)
@@ -228,8 +221,6 @@ def test_power_history_summary_export_are_real_and_bounded(client, session):
     annual_summary = client.get("/api/power/summary", params={"from": annual["from"], "to": annual["to"]})
     assert annual_summary.status_code == 200
     assert annual_summary.json()["total_minutes"] == 3
-    annual_export = client.get("/api/power/export", params=annual)
-    assert annual_export.status_code == 200
 
     excessive = client.get("/api/power/history", params={**annual, "interval": "1m"})
     assert excessive.status_code == 416

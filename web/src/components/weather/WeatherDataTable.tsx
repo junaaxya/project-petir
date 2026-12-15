@@ -5,6 +5,7 @@ import type { HistoryPoint } from "@/lib/types";
 import { formatWindDirection } from "@/lib/wind";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Card } from "@/components/common/Card";
+import { ExportAccessGate } from "@/components/common/ExportAccessGate";
 import { useSiteConfig } from "@/components/common/SiteConfigProvider";
 import { rainSeriesLabel } from "@/lib/rainSemantics";
 
@@ -119,28 +120,6 @@ function fmt(val: unknown, key?: string, row?: TableRow): string {
   return String(val);
 }
 
-function csvCell(value: string): string {
-  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
-}
-
-function exportCsv(series: TableRow[], columns: readonly Column[]) {
-  const header = columns.map((c) => csvCell(c.label)).join(",");
-  const rows = series.map((row) =>
-    columns
-      .map((column) => csvCell(fmt(row[column.key as keyof TableRow], column.key, row)))
-      .join(","),
-  );
-  // UTF-8 BOM makes Indonesian Excel recognize headers and symbols such as ° correctly.
-  const csv = `\ufeff${[header, ...rows].join("\n")}`;
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `weather-history-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 interface WeatherDataTableProps {
   series: HistoryPoint[];
   loading: boolean;
@@ -238,13 +217,7 @@ export function WeatherDataTable({ series, loading, rawLimited = false }: Weathe
             {rawLimited ? " · dibatasi ke 3000 data terbaru" : ""}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => exportCsv(sorted, columns)}
-          className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-medium text-[var(--color-text)] transition-colors hover:border-sea hover:text-sea"
-        >
-          Ekspor CSV
-        </button>
+        <ExportAccessGate />
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-max text-xs">

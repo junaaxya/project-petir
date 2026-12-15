@@ -376,12 +376,6 @@ export interface LightningEventsResponse {
   meta: PaginationMeta;
 }
 
-export interface LightningEventsExportResponse {
-  node_id: string | null;
-  items: LightningEventItem[];
-  meta: { count: number; scope: "all_filtered" };
-}
-
 export type PowerAvailability = "available" | "unavailable" | "not_ready" | "stale" | "overflow";
 
 export interface PowerLatestReading {

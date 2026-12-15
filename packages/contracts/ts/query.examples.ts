@@ -1,6 +1,5 @@
 import type {
   DailyForecastResponse,
-  LightningEventsExportResponse,
   LightningEventsResponse,
 } from "./index";
 
@@ -37,9 +36,4 @@ export const QUERY_CONTRACT_EXAMPLES = {
       requested_limit: 200,
     },
   } satisfies LightningEventsResponse,
-  lightningEventsExport: {
-    node_id: "rpi-lab-01",
-    items: [event],
-    meta: { count: 1, scope: "all_filtered" },
-  } satisfies LightningEventsExportResponse,
 } as const;

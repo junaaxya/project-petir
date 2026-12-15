@@ -14,7 +14,7 @@ End-to-end implementation plan. Authoritative design is in the other `docs/`; th
 | --- | --- | --- | --- |
 | 0 | Foundation | contracts + docs | Wire format locked; edge & server can go parallel |
 | 1 | MVP data flow | 1-6 | Live Pi data reaches server Overview, survives disconnect |
-| 2 | Weather history | 7-9 | History charts + CSV export |
+| 2 | Weather history | 7-9 | History charts + permintaan export melalui LabKom |
 | 3 | Lightning + health + audit | 10-13 | Status-first lightning, health, quality pages |
 | 4 | Hardening + AI-ready | 14-16 | Auth, infra, retention, ML hooks |
 
@@ -188,9 +188,9 @@ Agent: `visual-engineering` (skills: `frontend-ui-ux`).
 
 Files: `web/src/app/weather/page.tsx`, `web/src/components/weather/*`. Also extend ingest/edge table configs to sync `weather_samples` + `weather_quality_events`.
 
-Tasks: temp band chart, humidity/pressure/illuminance lines, rain bars, wind-rose, history table + CSV export.
+Tasks: temp band chart, humidity/pressure/illuminance lines, rain bars, wind-rose, history table + gate akses export yang mengarahkan pemohon ke LabKom/Contact Us.
 
-Exit: charts render real history; CSV export works; `npm run build` clean.
+Exit: charts render real history; unduhan CSV publik tidak tersedia; `npm run build` clean.
 
 Agent: `visual-engineering`.
 

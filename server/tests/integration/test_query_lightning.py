@@ -144,22 +144,9 @@ def test_lightning_events_filter_by_type(client, session):
         assert item["event_type"] == "lightning"
 
 
-def test_lightning_events_export_returns_all_filtered_rows_for_month_range(client, session):
-    base = _seed_lightning_events(session, count=4)
-    r = client.get(
-        "/api/lightning/events/export",
-        params={
-            "from": (base - timedelta(days=30)).isoformat(),
-            "to": (base + timedelta(days=1)).isoformat(),
-        },
-    )
-    assert r.status_code == 200
-    body = r.json()
-    assert body["meta"] == {"count": 4, "scope": "all_filtered"}
-    assert len(body["items"]) == 4
-    assert set(body["items"][0]) == {
-        "event_id", "ts_pi_utc", "event_type", "distance_km",
-    }
+def test_lightning_events_export_route_is_not_public(client):
+    r = client.get("/api/lightning/events/export")
+    assert r.status_code == 404
 
 
 def test_lightning_query_cost_and_page_windows_are_bounded(client):
@@ -178,38 +165,6 @@ def test_lightning_query_cost_and_page_windows_are_bounded(client):
     events = client.get("/api/lightning/events?page=101&page_size=100")
     assert events.status_code == 416
     assert events.json()["error"]["code"] == "PAGE_WINDOW_TOO_LARGE"
-
-    export = client.get(
-        "/api/lightning/events/export",
-        params={
-            "from": (now - timedelta(days=32)).isoformat(),
-            "to": now.isoformat(),
-        },
-    )
-    assert export.status_code == 416
-    assert export.json()["error"]["code"] == "RANGE_TOO_LARGE"
-
-
-def test_lightning_events_export_reports_limit_with_structured_error(client, session, monkeypatch):
-    from app.query import lightning
-
-    monkeypatch.setattr(lightning, "_EXPORT_MAX_ITEMS", 3)
-    base = _seed_lightning_events(session, count=4)
-    r = client.get(
-        "/api/lightning/events/export",
-        params={
-            "from": (base - timedelta(days=30)).isoformat(),
-            "to": (base + timedelta(days=1)).isoformat(),
-        },
-    )
-
-    assert r.status_code == 413
-    assert r.json() == {
-        "error": {
-            "code": "EXPORT_TOO_LARGE",
-            "message": "export exceeds 3 events; narrow the date range",
-        }
-    }
 
 
 def test_lightning_events_page_accepts_month_range(client, session):
