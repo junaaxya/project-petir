@@ -105,6 +105,34 @@ def test_post_batch_passes_remaining_run_budget_to_httpx(monkeypatch):
     assert seen_timeouts == [15.0]
 
 
+def test_reconcile_ambiguous_batch_retries_read_only_receipt_then_accepts():
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(404, request=request)
+        body = _ack()
+        body["db_epoch"] = _envelope()["db_epoch"]
+        import hashlib
+        import json
+
+        body["request_digest"] = hashlib.sha256(
+            json.dumps(_envelope(), sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        return httpx.Response(200, json=body, request=request)
+
+    config = replace(_config(), max_retries=1, backoff_base_s=0, backoff_cap_s=0)
+    client = SyncClient(config, httpx.Client(transport=httpx.MockTransport(handler)))
+    try:
+        response = client.reconcile_ambiguous_batch(_envelope())
+    finally:
+        client.close()
+    assert attempts == 2
+    assert response.accepted == 1
+
+
 @pytest.mark.parametrize(
     ("path", "value"),
     [

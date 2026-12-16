@@ -107,7 +107,12 @@ class SyncClient:
     def reconcile_ambiguous_batch(
         self, envelope: dict[str, Any], *, deadline_at: float | None = None
     ) -> SyncBatchResponse:
-        """Read one immutable receipt; never replay an ambiguous POST here."""
+        """Read an immutable receipt; never replay an ambiguous POST here.
+
+        A lost POST ACK can be followed by a briefly unavailable receipt route.
+        Retrying only this GET is safe: it cannot create a duplicate ingest. The
+        retries remain bounded by both the configured retry count and deadline.
+        """
         run_id = str(envelope.get("run_id", ""))
         table = str(envelope.get("table", ""))
         db_epoch = str(envelope.get("db_epoch", ""))
@@ -116,18 +121,30 @@ class SyncClient:
         ).hexdigest()
         if not run_id or not table or not db_epoch:
             raise ReconciliationError("receipt request lacks batch identity")
-        try:
-            resp = self._client.get(
-                f"{self._config.sync_receipt_url}/{run_id}/{table}",
-                headers=self._headers(),
-                timeout=self._request_timeout(deadline_at),
-            )
-        except TimeoutError as exc:
-            raise ReconciliationError("receipt lookup deadline exhausted") from exc
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
-            raise ReconciliationError("receipt lookup unavailable") from exc
-        if resp.status_code != 200:
-            raise ReconciliationError("receipt not available")
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                resp = self._client.get(
+                    f"{self._config.sync_receipt_url}/{run_id}/{table}",
+                    headers=self._headers(),
+                    timeout=self._request_timeout(deadline_at),
+                )
+            except TimeoutError as exc:
+                if attempt > self._config.max_retries:
+                    raise ReconciliationError("receipt lookup deadline exhausted") from exc
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                if attempt > self._config.max_retries:
+                    raise ReconciliationError("receipt lookup unavailable") from exc
+            else:
+                if resp.status_code == 200:
+                    break
+                if attempt > self._config.max_retries:
+                    raise ReconciliationError("receipt not available")
+            try:
+                self._sleep(attempt, deadline_at)
+            except DeadlineExceededError as exc:
+                raise ReconciliationError("receipt reconciliation deadline exhausted") from exc
         try:
             body = resp.json()
             if not isinstance(body, dict):
