@@ -19,13 +19,11 @@ def test_strict_first_sync_defaults_off():
 
 def test_sync_run_deadline_defaults_and_accepts_override():
     assert load_config(_REQUIRED).sync_run_deadline_s == 45.0
-    assert (
-        load_config({**_REQUIRED, "SYNC_RUN_DEADLINE_S": "60"}).sync_run_deadline_s
-        == 60.0
-    )
+    assert load_config({**_REQUIRED, "SYNC_RUN_DEADLINE_S": "60"}).sync_run_deadline_s == 60.0
+    assert load_config({**_REQUIRED, "SYNC_RUN_DEADLINE_S": "240"}).sync_run_deadline_s == 240.0
 
 
-@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", "-inf", "60.1", "75", "90"])
+@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", "-inf", "240.1", "300"])
 def test_sync_run_deadline_rejects_unsafe_values(value):
     with pytest.raises(ValueError, match="sync_run_deadline_s"):
         load_config({**_REQUIRED, "SYNC_RUN_DEADLINE_S": value})

@@ -4,9 +4,10 @@ import math
 import os
 from dataclasses import dataclass
 
-# The installed unit has TimeoutStartSec=90. Reserve at least 30 seconds for
-# ambiguity latching and terminal SQLite accounting after the worker deadline.
-MAX_SYNC_RUN_DEADLINE_S = 60.0
+# Production sync units reserve a 60-second accounting/latch margin after the
+# worker deadline.  The release unit must therefore use TimeoutStartSec >= 300
+# when this maximum is configured.
+MAX_SYNC_RUN_DEADLINE_S = 240.0
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ class Config:
         if self.sync_run_deadline_s > MAX_SYNC_RUN_DEADLINE_S:
             raise ValueError(
                 f"sync_run_deadline_s must be <= {MAX_SYNC_RUN_DEADLINE_S:g} "
-                "to remain below systemd TimeoutStartSec=90"
+                "to remain below the production systemd accounting margin"
             )
 
     @property
