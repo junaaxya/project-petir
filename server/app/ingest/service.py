@@ -2,26 +2,26 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
+from petir_contracts import (
+    CONTRACT_VERSION,
+    ROW_MODELS,
+    Cursor,
+    CursorStrategy,
+    IngestStatus,
+    RejectedRow,
+    SyncBatchEnvelope,
+    SyncBatchResponse,
+)
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.ingest.errors import IngestError
 from app.ingest.upserts import batch_max_cursor, cursor_strategy, upsert_rows
 from app.models.registry import EdgeNode, SyncCursor, SyncReceipt, SyncRun
-from petir_contracts import (
-    CONTRACT_VERSION,
-    Cursor,
-    CursorStrategy,
-    IngestStatus,
-    ROW_MODELS,
-    RejectedRow,
-    SyncBatchEnvelope,
-    SyncBatchResponse,
-)
 
 
 def _major(version: str) -> str:
@@ -29,7 +29,7 @@ def _major(version: str) -> str:
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _validate_rows(
@@ -46,7 +46,9 @@ def _validate_rows(
             loc = first.get("loc") or ()
             field = str(loc[-1]) if loc else None
             rejected.append(
-                RejectedRow(index=index, reason=first.get("msg", "invalid"), field=field)
+                RejectedRow(
+                    index=index, reason=first.get("msg", "invalid"), field=field
+                )
             )
             continue
         valid.append(parsed.model_dump(mode="json"))
@@ -66,6 +68,25 @@ def _request_digest(envelope: SyncBatchEnvelope) -> str:
         envelope.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def _ingest_lock_key(node_id: str, run_id: str, table: str) -> int:
+    """Stable signed bigint key for PostgreSQL transaction advisory locking."""
+    identity = f"{node_id}\0{run_id}\0{table}".encode()
+    return int.from_bytes(hashlib.sha256(identity).digest()[:8], "big", signed=True)
+
+
+def _lock_ingest_identity(
+    session: Session, node_id: str, run_id: str, table: str
+) -> None:
+    """Serialize one receipt identity before checking or mutating it."""
+    bind = session.get_bind()
+    if bind.dialect.name != "postgresql":
+        return
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(:lock_key)"),
+        {"lock_key": _ingest_lock_key(node_id, run_id, table)},
+    )
 
 
 def _receipt_response(receipt: SyncReceipt) -> SyncBatchResponse:
@@ -116,6 +137,9 @@ def ingest_batch(
     db_epoch = envelope.db_epoch
     strategy = cursor_strategy(table)
     request_digest = _request_digest(envelope)
+    # An exact retry can overlap an original request whose HTTP response was lost.
+    # Lock before receipt lookup so only one transaction enters the mutation path.
+    _lock_ingest_identity(session, node.node_id, run_id, table)
     existing_receipt = session.get(SyncReceipt, (node.node_id, run_id, table))
     if existing_receipt is not None:
         _assert_matching_receipt(existing_receipt, db_epoch, request_digest)

@@ -33,6 +33,27 @@ def test_runtime_root_rejects_import_from_a_different_checkout(tmp_path):
         run._verify_runtime_root(config)
 
 
+def test_main_blocks_all_network_work_when_integrity_latch_exists(
+    monkeypatch, tmp_path
+):
+    latch_path = tmp_path / "sync" / "failure.latch"
+    latch_path.parent.mkdir()
+    latch_path.write_text("reason=receipt_integrity_conflict\nrun_id=test\n")
+    config = replace(
+        load_config(_CONFIG), sync_failure_latch_path=str(latch_path)
+    )
+    monkeypatch.setattr(run, "load_config", lambda: config)
+    monkeypatch.setattr(
+        run,
+        "SyncClient",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("network client must not be created")
+        ),
+    )
+
+    assert run.main() == run.EXIT_FAILED
+
+
 def test_hard_run_deadline_interrupts_blocked_reader_and_closes_run(monkeypatch, tmp_path):
     conn = sqlite3.connect(tmp_path / "edge.db")
     latch_path = tmp_path / "sync" / "failure.latch"
@@ -56,7 +77,7 @@ def test_hard_run_deadline_interrupts_blocked_reader_and_closes_run(monkeypatch,
         assert row[0] == "failed"
         assert row[1] is not None
         assert "deadline exhausted" in row[2]
-        assert latch_path.read_text().startswith("reason=run_deadline_ambiguous\n")
+        assert not latch_path.exists()
     finally:
         conn.close()
 
@@ -90,7 +111,7 @@ def test_deadline_resolves_cursor_ack_committed_before_accounting(tmp_path):
 
 
 
-def test_unreconciled_ambiguous_post_latches_to_prevent_next_tick_replay(monkeypatch, tmp_path):
+def test_unreconciled_ambiguous_post_is_durable_for_next_tick(monkeypatch, tmp_path):
     conn = sqlite3.connect(tmp_path / "edge.db")
     latch_path = tmp_path / "sync" / "failure.latch"
     latch_path.parent.mkdir()
@@ -101,19 +122,20 @@ def test_unreconciled_ambiguous_post_latches_to_prevent_next_tick_replay(monkeyp
             raise run.AmbiguousBatchError("lost ACK")
 
         def reconcile_ambiguous_batch(self, *_args, **_kwargs):
-            raise run.ReconciliationError("receipt unavailable")
+            raise run.ReceiptUnavailableError("receipt unavailable")
 
     monkeypatch.setattr(run.readers, "read_rows", lambda *_args, **_kwargs: [{"edge_id": 1}])
     try:
         context: dict[str, object] = {"run_id": None}
         assert run._run_once(config, AmbiguousClient(), conn, context) == run.EXIT_FAILED
-        assert latch_path.read_text().startswith("reason=ambiguous_post_unreconciled\n")
+        assert not latch_path.exists()
+        assert conn.execute("SELECT COUNT(*) FROM sync_pending_batches").fetchone()[0] == 1
         assert cursors.read_cursor(conn, "system_events", run.CursorStrategy.append) == 0
     finally:
         conn.close()
 
 
-def test_pre_alarm_budget_expiry_latches_to_prevent_automatic_replay(monkeypatch, tmp_path):
+def test_pre_alarm_budget_expiry_retains_durable_pending_batch(monkeypatch, tmp_path):
     conn = sqlite3.connect(tmp_path / "edge.db")
     latch_path = tmp_path / "sync" / "failure.latch"
     latch_path.parent.mkdir()
@@ -127,7 +149,8 @@ def test_pre_alarm_budget_expiry_latches_to_prevent_automatic_replay(monkeypatch
     try:
         context: dict[str, object] = {"run_id": None}
         assert run._run_once(config, DeadlineClient(), conn, context) == run.EXIT_FAILED
-        assert latch_path.read_text().startswith("reason=run_deadline_ambiguous\n")
+        assert not latch_path.exists()
+        assert conn.execute("SELECT COUNT(*) FROM sync_pending_batches").fetchone()[0] == 1
         status, detail = conn.execute(
             "SELECT status, error_detail FROM sync_runs ORDER BY started_at DESC LIMIT 1"
         ).fetchone()

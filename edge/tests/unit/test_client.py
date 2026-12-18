@@ -5,8 +5,14 @@ from dataclasses import replace
 
 import httpx
 import pytest
-
-from sync_worker.client import DeadlineExceededError, FatalBatchError, SyncClient
+from sync_worker.client import (
+    DeadlineExceededError,
+    FatalBatchError,
+    ReceiptLookupFatalError,
+    ReceiptNotFoundError,
+    ReceiptUnavailableError,
+    SyncClient,
+)
 from sync_worker.config import Config
 
 RUN_ID = "11111111-1111-4111-8111-111111111111"
@@ -133,6 +139,44 @@ def test_reconcile_ambiguous_batch_retries_read_only_receipt_then_accepts():
     assert response.accepted == 1
 
 
+def test_reconcile_does_not_treat_auth_failure_as_a_retryable_missing_receipt():
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(401, request=request)
+
+    client = SyncClient(_config(), httpx.Client(transport=httpx.MockTransport(handler)))
+    try:
+        with pytest.raises(ReceiptLookupFatalError, match="HTTP 401"):
+            client.reconcile_ambiguous_batch(_envelope())
+    finally:
+        client.close()
+    assert attempts == 1
+
+
+@pytest.mark.parametrize(
+    ("status_code", "expected_error"),
+    [(404, ReceiptNotFoundError), (503, ReceiptUnavailableError)],
+)
+def test_reconcile_distinguishes_authoritative_absence_from_outage(
+    status_code, expected_error
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status_code, request=request)
+
+    client = SyncClient(
+        replace(_config(), max_retries=0),
+        httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    try:
+        with pytest.raises(expected_error):
+            client.reconcile_ambiguous_batch(_envelope())
+    finally:
+        client.close()
+
+
 @pytest.mark.parametrize(
     ("path", "value"),
     [
@@ -179,9 +223,7 @@ def test_post_batch_rejects_summary_cursor_outside_batch():
     envelope = _envelope()
     envelope["table"] = "weather_minute_summary"
     envelope["cursor"] = {"strategy": "summary", "last_change_seq": 20}
-    envelope["rows"] = [
-        {"change_seq": 21, "minute_utc": "2026-01-01T00:00:00Z"}
-    ]
+    envelope["rows"] = [{"change_seq": 21, "minute_utc": "2026-01-01T00:00:00Z"}]
 
     payload = _ack()
     payload["table"] = "weather_minute_summary"
