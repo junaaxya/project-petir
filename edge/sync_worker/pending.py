@@ -157,22 +157,26 @@ def resolve(
     if accepted_value is None:
         raise PendingIntegrityError("pending ACK lacks accepted cursor")
     local_value = cursors.read_cursor(conn, item.table_name, strategy)
-    if local_value != base_value:
+    if local_value < base_value:
         raise PendingIntegrityError(
-            f"local cursor changed while batch was pending: "
-            f"expected={base_value} actual={local_value}"
+            f"local cursor regressed while batch was pending: "
+            f"expected_at_least={base_value} actual={local_value}"
         )
 
     with conn:
-        cursors.advance_cursor(
-            conn,
-            item.table_name,
-            strategy,
-            accepted_value,
-            response.accepted,
-            acked_at,
-            commit=False,
-        )
+        if local_value < accepted_value:
+            # A concurrent/legacy worker may already have advanced part of this
+            # range. The immutable receipt proves the pending batch committed,
+            # so finish the cursor without double-counting overlapping rows.
+            cursors.advance_cursor(
+                conn,
+                item.table_name,
+                strategy,
+                accepted_value,
+                response.accepted if local_value == base_value else 0,
+                acked_at,
+                commit=False,
+            )
         deleted = conn.execute(
             "DELETE FROM sync_pending_batches WHERE run_id = ? AND table_name = ?",
             (item.run_id, item.table_name),

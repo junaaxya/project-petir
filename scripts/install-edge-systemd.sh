@@ -3,7 +3,7 @@
 # The service unit is GENERATED from this machine's actual layout (user, repo
 # path, venv) — no /opt or special-user assumptions. Override via env vars below.
 #
-# SAFETY: enables ONLY petir-sync.timer. It never stops, restarts, disables, or
+# SAFETY: enables ONLY the selected sync timer. It never stops, restarts, disables, or
 # modifies the existing weather-ingest / lightning-ingest services.
 set -euo pipefail
 
@@ -11,13 +11,14 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EDGE_DIR="${REPO_ROOT}/edge"
 UNIT_SRC="${EDGE_DIR}/systemd"
 SYSTEMD_DIR="/etc/systemd/system"
+UNIT_BASENAME="${PETIR_UNIT_BASENAME:-petir-sync}"
 
 # venv location must match bootstrap-edge.sh (defaults to <repo>/edge/.venv).
 PREFIX="${PETIR_EDGE_PREFIX:-${EDGE_DIR}}"
 VENV_PY="${PREFIX}/.venv/bin/python"
 ENV_FILE="${EDGE_DIR}/.env"
 CONTRACTS_PYTHON_DIR="${REPO_ROOT}/packages/contracts/python"
-SYNC_LATCH_PATH="${REPO_ROOT}/sync/failure.latch"
+SYNC_LATCH_PATH="${PETIR_SYNC_FAILURE_LATCH_PATH:-${REPO_ROOT}/sync/failure.latch}"
 
 # Service user/group: default to the invoking (non-root) user so the unit runs
 # as the same account that owns the repo and the live DB (e.g. pi), not root.
@@ -36,7 +37,7 @@ die() { printf '[install-edge-systemd] ERROR: %s\n' "$*" >&2; exit 1; }
 id "${SERVICE_USER}" >/dev/null 2>&1 || die "service user does not exist: ${SERVICE_USER}"
 install -d -o "${SERVICE_USER}" -g "${SERVICE_GROUP}" -m 0700 "$(dirname "${SYNC_LATCH_PATH}")"
 
-log "generating unit with: User=${SERVICE_USER} Group=${SERVICE_GROUP} WorkingDirectory=${EDGE_DIR}"
+log "generating ${UNIT_BASENAME} units with: User=${SERVICE_USER} Group=${SERVICE_GROUP} WorkingDirectory=${EDGE_DIR}"
 
 # Render the template into the systemd dir, substituting this machine's values.
 sed \
@@ -47,20 +48,20 @@ sed \
   -e "s#__ENV_FILE__#${ENV_FILE}#g" \
   -e "s#__CONTRACTS_PYTHON_DIR__#${CONTRACTS_PYTHON_DIR}#g" \
   -e "s#__SYNC_LATCH_PATH__#${SYNC_LATCH_PATH}#g" \
-  "${UNIT_SRC}/petir-sync.service.tmpl" > "${SYSTEMD_DIR}/petir-sync.service"
-chmod 0644 "${SYSTEMD_DIR}/petir-sync.service"
+  "${UNIT_SRC}/petir-sync.service.tmpl" > "${SYSTEMD_DIR}/${UNIT_BASENAME}.service"
+chmod 0644 "${SYSTEMD_DIR}/${UNIT_BASENAME}.service"
 
-install -m 0644 "${UNIT_SRC}/petir-sync.timer" "${SYSTEMD_DIR}/petir-sync.timer"
-log "installed petir-sync.service and petir-sync.timer"
+install -m 0644 "${UNIT_SRC}/petir-sync.timer" "${SYSTEMD_DIR}/${UNIT_BASENAME}.timer"
+log "installed ${UNIT_BASENAME}.service and ${UNIT_BASENAME}.timer"
 
 systemctl daemon-reload
 
 # Enable + start ONLY the timer. Do not touch any other unit.
-systemctl enable --now petir-sync.timer
-log "petir-sync.timer enabled and started"
+systemctl enable --now "${UNIT_BASENAME}.timer"
+log "${UNIT_BASENAME}.timer enabled and started"
 
 log "current timer status:"
-systemctl status petir-sync.timer --no-pager --lines=0 || true
+systemctl status "${UNIT_BASENAME}.timer" --no-pager --lines=0 || true
 
 log "done. The existing ingest services were not modified."
-log "Verify a run with: systemctl start petir-sync.service && journalctl -u petir-sync.service -n 50 --no-pager"
+log "Verify a run with: systemctl start ${UNIT_BASENAME}.service && journalctl -u ${UNIT_BASENAME}.service -n 50 --no-pager"

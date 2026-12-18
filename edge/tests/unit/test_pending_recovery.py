@@ -66,6 +66,40 @@ def test_pending_envelope_survives_connection_reopen(tmp_path):
         reopened.close()
 
 
+def test_receipt_clears_overlapped_pending_without_cursor_regression_or_double_count():
+    conn = sqlite3.connect(":memory:")
+    cursors.ensure_local_tables(conn)
+    pending.ensure_pending_table(conn)
+    envelope = {
+        "contract_version": "2.1.0",
+        "node_id": "node-1",
+        "db_epoch": "22222222-2222-4222-8222-222222222222",
+        "run_id": "11111111-1111-4111-8111-111111111111",
+        "run": {"started_at_utc": "2026-01-01T00:00:00.000Z", "sequence": 1},
+        "table": "system_events",
+        "cursor": {"strategy": "append", "last_edge_id": 0},
+        "rows": [{"edge_id": 1, "created_at_utc": "2026-01-01T00:00:00Z"}],
+    }
+    pending.save(conn, envelope, "2026-01-01T00:00:00.000Z")
+    item = pending.list_pending(conn)[0]
+    cursors.advance_cursor(
+        conn,
+        "system_events",
+        run.CursorStrategy.append,
+        2,
+        2,
+        "2026-01-01T00:00:01.000Z",
+    )
+
+    pending.resolve(conn, item, _ack(item.run_id), "2026-01-01T00:00:02.000Z")
+
+    assert cursors.read_cursor(conn, "system_events", run.CursorStrategy.append) == 2
+    assert conn.execute(
+        "SELECT rows_sent FROM sync_state WHERE table_name='system_events'"
+    ).fetchone() == (2,)
+    assert pending.list_pending(conn) == []
+
+
 def test_ambiguous_batch_recovers_on_next_tick_with_exact_persisted_envelope(
     monkeypatch, tmp_path
 ):
