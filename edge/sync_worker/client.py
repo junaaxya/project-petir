@@ -6,7 +6,7 @@ import time
 from typing import Any
 
 import httpx
-from petir_contracts import CONTRACT_VERSION, SyncBatchResponse
+from petir_contracts import CONTRACT_VERSION, SyncBatchEnvelope, SyncBatchResponse
 
 from sync_worker.config import Config
 
@@ -59,6 +59,15 @@ class FatalBatchError(Exception):
 
 class BackpressureError(Exception):
     pass
+
+
+def _request_digest(envelope: dict[str, Any]) -> str:
+    """Hash the same contract-normalized representation used by the server."""
+    canonical = SyncBatchEnvelope.model_validate(envelope).model_dump(mode="json")
+    encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode(
+        "utf-8"
+    )
+    return hashlib.sha256(encoded).hexdigest()
 
 
 class SyncClient:
@@ -133,11 +142,12 @@ class SyncClient:
         run_id = str(envelope.get("run_id", ""))
         table = str(envelope.get("table", ""))
         db_epoch = str(envelope.get("db_epoch", ""))
-        expected_digest = hashlib.sha256(
-            json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        ).hexdigest()
         if not run_id or not table or not db_epoch:
             raise ReceiptIntegrityError("receipt request lacks batch identity")
+        try:
+            expected_digest = _request_digest(envelope)
+        except (TypeError, ValueError) as exc:
+            raise ReceiptIntegrityError("pending envelope violates contract") from exc
         attempt = 0
         while True:
             attempt += 1

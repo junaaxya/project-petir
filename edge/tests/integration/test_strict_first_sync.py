@@ -5,11 +5,9 @@ from dataclasses import replace
 
 import httpx
 import pytest
-
 from petir_contracts import CursorStrategy
-
 from sync_worker import cursors
-from sync_worker.client import SyncClient
+from sync_worker.client import SyncClient, _request_digest
 from sync_worker.config import Config
 from sync_worker.run import EXIT_FAILED, EXIT_OK, run_once
 
@@ -112,12 +110,12 @@ def test_strict_mode_stops_on_non_full_ack_without_advancing_or_next_table(
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(json.loads(request.content)["table"])
-        return _response(
-            request, status=status, accepted=accepted, rejected=rejected
-        )
+        return _response(request, status=status, accepted=accepted, rejected=rejected)
 
     with caplog.at_level("WARNING"):
-        exit_code = run_once(_STRICT_CONFIG, _client(_STRICT_CONFIG, handler), edge_conn)
+        exit_code = run_once(
+            _STRICT_CONFIG, _client(_STRICT_CONFIG, handler), edge_conn
+        )
 
     assert exit_code == EXIT_FAILED
     assert seen == ["system_events"]
@@ -165,7 +163,9 @@ def test_strict_mode_rejects_lower_ack_cursor_and_logs_safe_cursor_state(
         return _response(request, accepted_cursor=4)
 
     with caplog.at_level("WARNING"):
-        exit_code = run_once(_STRICT_CONFIG, _client(_STRICT_CONFIG, handler), edge_conn)
+        exit_code = run_once(
+            _STRICT_CONFIG, _client(_STRICT_CONFIG, handler), edge_conn
+        )
 
     assert exit_code == EXIT_FAILED
     assert seen == ["system_events"]
@@ -221,9 +221,7 @@ def test_strict_timeout_with_matching_receipt_advances_cursor(edge_conn, caplog)
         epoch = edge_conn.execute(
             "SELECT value FROM meta WHERE key = 'db_epoch'"
         ).fetchone()[0]
-        request_digest = __import__("hashlib").sha256(
-            json.dumps(posted, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        ).hexdigest()
+        request_digest = _request_digest(posted)
         return httpx.Response(
             200,
             json={
@@ -278,18 +276,20 @@ def test_default_mode_timeout_is_durable_for_next_tick(edge_conn, tmp_path):
     assert post_attempts == 1
     assert receipt_attempts == 2
     assert not latch_path.exists()
-    assert edge_conn.execute(
-        "SELECT COUNT(*) FROM sync_pending_batches"
-    ).fetchone()[0] == 1
+    assert (
+        edge_conn.execute("SELECT COUNT(*) FROM sync_pending_batches").fetchone()[0]
+        == 1
+    )
     assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 0
-
 
 
 def test_default_mode_transport_error_is_durable_for_next_tick(edge_conn, tmp_path):
     post_attempts = 0
     receipt_attempts = 0
     latch_path = tmp_path / "failure.latch"
-    config = replace(_BASE_CONFIG, max_retries=1, sync_failure_latch_path=str(latch_path))
+    config = replace(
+        _BASE_CONFIG, max_retries=1, sync_failure_latch_path=str(latch_path)
+    )
 
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal post_attempts, receipt_attempts
@@ -305,9 +305,10 @@ def test_default_mode_transport_error_is_durable_for_next_tick(edge_conn, tmp_pa
     assert post_attempts == 1
     assert receipt_attempts == 2
     assert not latch_path.exists()
-    assert edge_conn.execute(
-        "SELECT COUNT(*) FROM sync_pending_batches"
-    ).fetchone()[0] == 1
+    assert (
+        edge_conn.execute("SELECT COUNT(*) FROM sync_pending_batches").fetchone()[0]
+        == 1
+    )
     assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 0
 
 
@@ -319,9 +320,7 @@ def test_strict_connection_error_stops_without_advancing_or_next_table(edge_conn
         attempts += 1
         raise httpx.ConnectError("offline", request=request)
 
-    exit_code = run_once(
-        _STRICT_CONFIG, _client(_STRICT_CONFIG, handler), edge_conn
-    )
+    exit_code = run_once(_STRICT_CONFIG, _client(_STRICT_CONFIG, handler), edge_conn)
 
     assert exit_code == EXIT_FAILED
     assert attempts == 2  # one ambiguous POST plus one non-mutating receipt lookup
@@ -335,13 +334,9 @@ def test_strict_http_failure_stops_without_advancing(edge_conn, status_code):
     def handler(request: httpx.Request) -> httpx.Response:
         nonlocal attempts
         attempts += 1
-        return httpx.Response(
-            status_code, text="token=server-secret", request=request
-        )
+        return httpx.Response(status_code, text="token=server-secret", request=request)
 
-    exit_code = run_once(
-        _STRICT_CONFIG, _client(_STRICT_CONFIG, handler), edge_conn
-    )
+    exit_code = run_once(_STRICT_CONFIG, _client(_STRICT_CONFIG, handler), edge_conn)
 
     assert exit_code == EXIT_FAILED
     assert attempts == 1
