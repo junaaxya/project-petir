@@ -69,6 +69,8 @@ def advance_cursor(
     value: int,
     rows_added: int,
     acked_at: str,
+    *,
+    commit: bool = True,
 ) -> None:
     column = "last_edge_id" if strategy is CursorStrategy.append else "last_change_seq"
     conn.execute(
@@ -80,4 +82,5 @@ def advance_cursor(
         f"rows_sent = sync_state.rows_sent + excluded.rows_sent",
         (table, value, acked_at, rows_added),
     )
-    conn.commit()
+    if commit:
+        conn.commit()

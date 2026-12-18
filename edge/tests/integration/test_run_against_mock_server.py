@@ -100,6 +100,8 @@ def test_resume_after_transient_failure(edge_conn):
     state = {"runs_failed": 0}
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(404, request=request)
         if state["runs_failed"] < 1:
             return httpx.Response(503, text="temporary")
         return _ack(request)

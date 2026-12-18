@@ -29,7 +29,8 @@ class Config:
     # Optional absolute edge directory that must contain this imported module.
     # A release wrapper sets it to prevent PYTHONPATH/check-out drift.
     sync_runtime_root: str | None = None
-    # A hard-deadline outcome is ambiguous; this latch blocks automatic replay.
+    # Integrity conflicts still fail closed. Transient ambiguity is retained in
+    # SQLite as an immutable pending envelope and reconciled on later ticks.
     sync_failure_latch_path: str | None = None
 
     def __post_init__(self) -> None:

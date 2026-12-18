@@ -158,23 +158,27 @@ To revert the additive DB objects, follow the rollback section in [edge-migratio
 - The worker is single-run: each timer tick runs one cycle and exits. There is no long-lived daemon.
 - `SYNC_RUN_DEADLINE_S` is a hard wall-clock limit over the complete run,
   including local reads, all HTTP attempts, retry backoff, receipt reconciliation,
-  and terminal accounting. The installed unit has `TimeoutStartSec=90`; source
-  validation caps the configured deadline at `60` seconds, reserving 30 seconds
-  for ambiguity latching and terminal SQLite writes (default `45`).
+  and terminal accounting. The installed unit has `TimeoutStartSec=300`; source
+  validation caps the configured deadline at `240` seconds, reserving 60 seconds
+  for terminal SQLite accounting (the example default remains `45`).
 - The installer sets `SYNC_RUNTIME_ROOT` to the release's exact `edge/` directory
   and launches with a replacement `PYTHONPATH` containing only that edge source
   and its checked-out contracts. The worker rejects a mismatched imported source.
-- The installer also installs a `ConditionPathExists=!…/sync/failure.latch` guard.
-  A hard-deadline expiry writes that latch atomically because the POST/receipt
-  outcome is ambiguous. Timer ticks then skip automatically: reconcile server
-  state and remove the latch only through an approved recovery procedure.
-- The cursor only advances after a 2xx ACK, so a server outage simply pauses progress; the next tick resumes from the last checkpoint.
+- Before POST, the worker durably stores the exact canonical envelope and digest
+  in `sync_pending_batches`. A lost ACK or hard deadline therefore leaves the
+  cursor unchanged but allows the next timer tick to perform receipt-first
+  reconciliation. If no receipt exists, only that same digest-verified envelope
+  may use the server's idempotent POST contract.
+- `failure.latch` is reserved for receipt/digest/cursor integrity conflicts. The
+  worker checks it before opening the database or HTTP client; transient network
+  ambiguity does not create this global latch.
+- Cursor advance and deletion of the pending envelope commit in one local SQLite
+  transaction after a validated ACK/receipt.
 - Logs: `journalctl -u petir-sync.service`. Each run also writes a row to the local `sync_runs` table in the edge DB.
-- In strict first-sync mode, a timeout is recorded as an ambiguous outcome and is
-  never replayed automatically: the server may already have committed it. The
-  failure latch blocks later timer ticks with the cursor unchanged. Verify server
-  state before an approved manual recovery; tokens and row data are never
-  included in this diagnostic.
+- In strict first-sync mode, an ambiguous timeout is never blindly replayed. The
+  exact envelope is persisted, receipt lookup is attempted first on later ticks,
+  and an exact retry is permitted only under the server's run/table/digest
+  idempotency contract. Any content mismatch creates the integrity latch.
 - `MAX_RETRIES` counts retries after the initial request. `MAX_RETRIES=0` makes
   exactly one request. Strict-mode ambiguous timeouts bypass retries; ordinary
   connection failures and retryable 5xx responses retain bounded retry behavior.

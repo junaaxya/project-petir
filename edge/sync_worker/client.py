@@ -6,7 +6,6 @@ import time
 from typing import Any
 
 import httpx
-
 from petir_contracts import CONTRACT_VERSION, SyncBatchResponse
 
 from sync_worker.config import Config
@@ -26,6 +25,22 @@ class AmbiguousBatchError(RetriableError):
 
 class ReconciliationError(Exception):
     """A receipt cannot safely prove the outcome of an ambiguous POST."""
+
+
+class ReceiptUnavailableError(ReconciliationError):
+    """Receipt lookup is temporarily unavailable or has no receipt yet."""
+
+
+class ReceiptNotFoundError(ReceiptUnavailableError):
+    """An authenticated receipt lookup authoritatively returned HTTP 404."""
+
+
+class ReceiptIntegrityError(ReconciliationError):
+    """Receipt identity or ACK content conflicts with the immutable envelope."""
+
+
+class ReceiptLookupFatalError(ReconciliationError):
+    """Receipt lookup was authoritatively rejected (for example, bad auth)."""
 
 
 class FatalBatchError(Exception):
@@ -92,7 +107,9 @@ class SyncClient:
                 try:
                     parsed = SyncBatchResponse.model_validate(resp.json())
                 except (TypeError, ValueError) as exc:
-                    raise FatalBatchError(200, "invalid ACK: malformed response") from exc
+                    raise FatalBatchError(
+                        200, "invalid ACK: malformed response"
+                    ) from exc
                 self._validate_ack(envelope, parsed)
                 return parsed
             if resp.status_code == 429:
@@ -120,7 +137,7 @@ class SyncClient:
             json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
         if not run_id or not table or not db_epoch:
-            raise ReconciliationError("receipt request lacks batch identity")
+            raise ReceiptIntegrityError("receipt request lacks batch identity")
         attempt = 0
         while True:
             attempt += 1
@@ -132,23 +149,35 @@ class SyncClient:
                 )
             except TimeoutError as exc:
                 if attempt > self._config.max_retries:
-                    raise ReconciliationError("receipt lookup deadline exhausted") from exc
+                    raise ReceiptUnavailableError(
+                        "receipt lookup deadline exhausted"
+                    ) from exc
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 if attempt > self._config.max_retries:
-                    raise ReconciliationError("receipt lookup unavailable") from exc
+                    raise ReceiptUnavailableError("receipt lookup unavailable") from exc
             else:
                 if resp.status_code == 200:
                     break
+                if resp.status_code not in {404, 408, 425, 429} and not (
+                    500 <= resp.status_code < 600
+                ):
+                    raise ReceiptLookupFatalError(
+                        f"receipt lookup rejected with HTTP {resp.status_code}"
+                    )
                 if attempt > self._config.max_retries:
-                    raise ReconciliationError("receipt not available")
+                    if resp.status_code == 404:
+                        raise ReceiptNotFoundError("receipt not found")
+                    raise ReceiptUnavailableError("receipt temporarily unavailable")
             try:
                 self._sleep(attempt, deadline_at)
             except DeadlineExceededError as exc:
-                raise ReconciliationError("receipt reconciliation deadline exhausted") from exc
+                raise ReceiptUnavailableError(
+                    "receipt reconciliation deadline exhausted"
+                ) from exc
         try:
             body = resp.json()
             if not isinstance(body, dict):
-                raise ValueError("receipt must be an object")
+                raise TypeError("receipt must be an object")
             if (
                 str(body.get("run_id")) != run_id
                 or body.get("table") != table
@@ -168,17 +197,15 @@ class SyncClient:
                 }
             )
         except (KeyError, TypeError, ValueError) as exc:
-            raise ReconciliationError("receipt is malformed") from exc
+            raise ReceiptIntegrityError("receipt is malformed") from exc
         try:
             self._validate_ack(envelope, response)
         except FatalBatchError as exc:
-            raise ReconciliationError("receipt does not prove full batch") from exc
+            raise ReceiptIntegrityError("receipt does not prove full batch") from exc
         return response
 
     @staticmethod
-    def _validate_ack(
-        envelope: dict[str, Any], response: SyncBatchResponse
-    ) -> None:
+    def _validate_ack(envelope: dict[str, Any], response: SyncBatchResponse) -> None:
         expected_run_id = str(envelope.get("run_id", ""))
         expected_table = str(envelope.get("table", ""))
         expected_strategy = str(envelope.get("cursor", {}).get("strategy", ""))

@@ -193,7 +193,7 @@ def test_strict_timeout_is_ambiguous_and_is_not_replayed(edge_conn, caplog):
 
     assert exit_code == EXIT_FAILED
     assert post_attempts == 1
-    assert lookup_attempts == 1
+    assert lookup_attempts == 4
     assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 0
     _, detail = _run_result(edge_conn)
     assert "ambiguous" in (detail or "")
@@ -254,7 +254,7 @@ def test_strict_timeout_with_matching_receipt_advances_cursor(edge_conn, caplog)
     assert "reconciled committed receipt" in caplog.text
 
 
-def test_default_mode_timeout_is_not_replayed_and_latches(edge_conn, tmp_path):
+def test_default_mode_timeout_is_durable_for_next_tick(edge_conn, tmp_path):
     post_attempts = 0
     receipt_attempts = 0
     latch_path = tmp_path / "failure.latch"
@@ -276,13 +276,16 @@ def test_default_mode_timeout_is_not_replayed_and_latches(edge_conn, tmp_path):
 
     assert exit_code == EXIT_FAILED
     assert post_attempts == 1
-    assert receipt_attempts == 1
-    assert latch_path.read_text().startswith("reason=ambiguous_post_unreconciled\n")
+    assert receipt_attempts == 2
+    assert not latch_path.exists()
+    assert edge_conn.execute(
+        "SELECT COUNT(*) FROM sync_pending_batches"
+    ).fetchone()[0] == 1
     assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 0
 
 
 
-def test_default_mode_transport_error_is_not_replayed_and_latches(edge_conn, tmp_path):
+def test_default_mode_transport_error_is_durable_for_next_tick(edge_conn, tmp_path):
     post_attempts = 0
     receipt_attempts = 0
     latch_path = tmp_path / "failure.latch"
@@ -300,8 +303,11 @@ def test_default_mode_transport_error_is_not_replayed_and_latches(edge_conn, tmp
 
     assert exit_code == EXIT_FAILED
     assert post_attempts == 1
-    assert receipt_attempts == 1
-    assert latch_path.read_text().startswith("reason=ambiguous_post_unreconciled\n")
+    assert receipt_attempts == 2
+    assert not latch_path.exists()
+    assert edge_conn.execute(
+        "SELECT COUNT(*) FROM sync_pending_batches"
+    ).fetchone()[0] == 1
     assert cursors.read_cursor(edge_conn, "system_events", CursorStrategy.append) == 0
 
 

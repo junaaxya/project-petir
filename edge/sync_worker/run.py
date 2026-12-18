@@ -9,18 +9,21 @@ import threading
 import time
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from petir_contracts import CONTRACT_VERSION, CursorStrategy
 
-from sync_worker import cursors, readers, run_record
+from sync_worker import cursors, pending, readers, run_record
 from sync_worker.client import (
     AmbiguousBatchError,
     BackpressureError,
     DeadlineExceededError,
     FatalBatchError,
-    ReconciliationError,
+    ReceiptIntegrityError,
+    ReceiptLookupFatalError,
+    ReceiptNotFoundError,
+    ReceiptUnavailableError,
     RetriableError,
     SyncClient,
 )
@@ -35,11 +38,7 @@ logger = logging.getLogger(__name__)
 
 
 def _now_iso() -> str:
-    return (
-        datetime.now(timezone.utc)
-        .strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]
-        + "Z"
-    )
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 def _build_envelope(
@@ -103,9 +102,11 @@ def _log_stop(
 
 
 def _trip_failure_latch(config: Config, reason: str, run_id: str | None) -> None:
-    """Persist an ambiguity latch once; systemd then blocks automatic replay."""
+    """Persist a terminal integrity latch; main() blocks later network work."""
     if not config.sync_failure_latch_path:
-        logger.error("no sync failure latch path configured; replay protection unavailable")
+        logger.error(
+            "no sync failure latch path configured; replay protection unavailable"
+        )
         return
     path = Path(config.sync_failure_latch_path)
     try:
@@ -191,25 +192,171 @@ def _run_once(
 ) -> int:
     deadline_at = time.monotonic() + config.sync_run_deadline_s
     cursors.ensure_local_tables(conn)
+    pending.ensure_pending_table(conn)
     run_record.ensure_run_table(conn)
     db_epoch = cursors.get_or_create_db_epoch(conn)
 
     run_id = str(uuid.uuid4())
-    deadline_context["run_id"] = run_id
-    deadline_context["tables_synced"] = 0
-    deadline_context["total_sent"] = 0
-    deadline_context["total_rejected"] = 0
-    started = _now_iso()
-    run_record.start_run(conn, run_id, started)
+    deadline_context.update(
+        run_id=run_id, tables_synced=0, total_sent=0, total_rejected=0
+    )
+    run_record.start_run(conn, run_id, _now_iso())
 
-    tables_synced = 0
-    total_sent = 0
-    total_rejected = 0
+    tables_synced = total_sent = total_rejected = 0
     had_failure = False
+    global_stop = False
+    stop_network = False
     error_detail: str | None = None
     sequence = 0
+    blocked_tables: set[str] = set()
+
+    def account_response(item: pending.PendingBatch, response) -> None:
+        nonlocal tables_synced, total_sent, total_rejected
+        cursor = item.envelope.get("cursor", {})
+        strategy = cursor.get("strategy") if isinstance(cursor, dict) else None
+        local_cursor = (
+            cursor.get("last_edge_id", 0)
+            if strategy == "append"
+            else cursor.get("last_change_seq", 0)
+        )
+        accepted_value = _accepted_value(
+            response.accepted_cursor,
+            CursorStrategy(strategy),
+        )
+        if config.strict_first_sync and (
+            response.status.value != "accepted" or response.rejected
+        ):
+            _log_stop(
+                f"strict_{response.status.value}_ack",
+                item.table_name,
+                int(local_cursor or 0),
+                accepted_value,
+            )
+            raise pending.PendingIntegrityError(
+                _failure_detail(
+                    f"strict sync {response.status.value} ACK",
+                    item.table_name,
+                    int(local_cursor or 0),
+                    accepted_value,
+                )
+            )
+        if config.strict_first_sync:
+            logger.info(
+                "strict sync ACK accepted table=%s local_cursor=%s "
+                "server_accepted_cursor=%s rejected=0",
+                item.table_name,
+                local_cursor,
+                accepted_value,
+            )
+        pending.resolve(conn, item, response, _now_iso())
+        blocked_tables.discard(item.table_name)
+        tables_synced += 1
+        total_sent += response.accepted
+        total_rejected += len(response.rejected)
+        deadline_context.update(
+            tables_synced=tables_synced,
+            total_sent=total_sent,
+            total_rejected=total_rejected,
+        )
+
+    try:
+        durable_items = pending.list_pending(conn)
+    except pending.PendingIntegrityError as exc:
+        _trip_failure_latch(config, "pending_state_integrity_conflict", run_id)
+        durable_items = []
+        had_failure = True
+        global_stop = True
+        error_detail = f"pending state integrity conflict: {exc}"
+
+    blocked_tables.update(item.table_name for item in durable_items)
+
+    # Receipt GET is always attempted first. If it is absent, only the exact
+    # digest-verified envelope may use the server's idempotent POST contract.
+    for item in durable_items:
+        if global_stop or stop_network:
+            break
+        try:
+            if (
+                item.envelope.get("node_id") != config.node_id
+                or item.db_epoch != db_epoch
+            ):
+                raise pending.PendingIntegrityError(
+                    "pending node or database epoch does not match current runtime"
+                )
+            try:
+                response = client.reconcile_ambiguous_batch(
+                    item.envelope, deadline_at=deadline_at
+                )
+                logger.info(
+                    "recovered durable receipt run_id=%s table=%s",
+                    item.run_id,
+                    item.table_name,
+                )
+            except ReceiptNotFoundError:
+                response = client.post_batch(item.envelope, deadline_at=deadline_at)
+                logger.info(
+                    "completed exact idempotent pending batch run_id=%s table=%s",
+                    item.run_id,
+                    item.table_name,
+                )
+            account_response(item, response)
+        except (RunDeadlineExceeded, DeadlineExceededError, AmbiguousBatchError) as exc:
+            pending.record_attempt(conn, item, str(exc), _now_iso())
+            had_failure = True
+            error_detail = (
+                f"pending reconciliation remains ambiguous; table={item.table_name}; "
+                "durable envelope retained"
+            )
+        except (BackpressureError, RetriableError) as exc:
+            pending.record_attempt(conn, item, str(exc), _now_iso())
+            had_failure = True
+            error_detail = (
+                f"pending reconciliation unavailable; table={item.table_name}; "
+                "durable envelope retained"
+            )
+        except ReceiptUnavailableError as exc:
+            pending.record_attempt(conn, item, str(exc), _now_iso())
+            had_failure = True
+            error_detail = (
+                f"pending receipt temporarily unavailable; table={item.table_name}; "
+                "durable envelope retained"
+            )
+        except ReceiptLookupFatalError as exc:
+            pending.record_attempt(conn, item, str(exc), _now_iso())
+            had_failure = True
+            stop_network = True
+            error_detail = (
+                f"pending receipt lookup rejected; table={item.table_name}; "
+                "durable envelope retained"
+            )
+        except (ReceiptIntegrityError, pending.PendingIntegrityError) as exc:
+            _trip_failure_latch(config, "receipt_integrity_conflict", item.run_id)
+            pending.record_attempt(conn, item, str(exc), _now_iso())
+            had_failure = True
+            global_stop = True
+            error_detail = (
+                str(exc)
+                if "cursor unchanged" in str(exc)
+                else f"receipt integrity conflict; table={item.table_name}"
+            )
+        except FatalBatchError as exc:
+            pending.record_attempt(conn, item, str(exc), _now_iso())
+            had_failure = True
+            if exc.status_code in {200, 409}:
+                _trip_failure_latch(config, "pending_batch_fatal_conflict", item.run_id)
+                global_stop = True
+            else:
+                stop_network = True
+            error_detail = (
+                f"pending HTTP/ACK failure ({exc.status_code}); "
+                f"table={item.table_name}; durable envelope retained"
+            )
 
     for cfg in enabled_tables(config.power_sync_enabled):
+        if global_stop or stop_network:
+            break
+        if cfg.name in blocked_tables:
+            continue
         cursor_value = cursors.read_cursor(conn, cfg.name, cfg.strategy)
         rows = readers.read_rows(conn, cfg, cursor_value)
         if not rows:
@@ -219,40 +366,79 @@ def _run_once(
             config, db_epoch, run_id, cfg, cursor_value, rows, sequence
         )
         try:
-            response = client.post_batch(envelope, deadline_at=deadline_at)
-        except (RunDeadlineExceeded, DeadlineExceededError):
-            _trip_failure_latch(config, "run_deadline_ambiguous", run_id)
-            had_failure = True
-            error_detail = _failure_detail("run deadline exhausted", cfg.name, cursor_value)
-            _log_stop("run_deadline", cfg.name, cursor_value)
-            break
-        except AmbiguousBatchError:
+            # Persist before any potentially mutating network operation.
+            pending.save(conn, envelope, _now_iso())
+            blocked_tables.add(cfg.name)
+            item = next(
+                candidate
+                for candidate in pending.list_pending(conn)
+                if candidate.run_id == run_id and candidate.table_name == cfg.name
+            )
             try:
-                response = client.reconcile_ambiguous_batch(
-                    envelope, deadline_at=deadline_at
+                response = client.post_batch(envelope, deadline_at=deadline_at)
+            except AmbiguousBatchError:
+                try:
+                    response = client.reconcile_ambiguous_batch(
+                        envelope, deadline_at=deadline_at
+                    )
+                except ReceiptUnavailableError as exc:
+                    pending.record_attempt(conn, item, str(exc), _now_iso())
+                    had_failure = True
+                    error_detail = _failure_detail(
+                        "ambiguous request retained for automatic reconciliation",
+                        cfg.name,
+                        cursor_value,
+                    )
+                    _log_stop("ambiguous_pending", cfg.name, cursor_value)
+                    break
+                logger.info(
+                    "reconciled committed receipt table=%s local_cursor=%s",
+                    cfg.name,
+                    cursor_value,
                 )
-            except DeadlineExceededError:
-                _trip_failure_latch(config, "run_deadline_ambiguous", run_id)
-                had_failure = True
-                error_detail = _failure_detail("run deadline exhausted", cfg.name, cursor_value)
-                _log_stop("run_deadline", cfg.name, cursor_value)
-                break
-            except ReconciliationError:
-                _trip_failure_latch(config, "ambiguous_post_unreconciled", run_id)
-                had_failure = True
-                error_detail = _failure_detail(
-                    "ambiguous request outcome", cfg.name, cursor_value
+            account_response(item, response)
+        except (RunDeadlineExceeded, DeadlineExceededError) as exc:
+            try:
+                current = next(
+                    candidate
+                    for candidate in pending.list_pending(conn)
+                    if candidate.run_id == run_id and candidate.table_name == cfg.name
                 )
-                _log_stop("ambiguous", cfg.name, cursor_value)
-                break
-            logger.info(
-                "reconciled committed receipt table=%s local_cursor=%s",
+                pending.record_attempt(conn, current, str(exc), _now_iso())
+            except (StopIteration, pending.PendingIntegrityError):
+                pass
+            had_failure = True
+            error_detail = _failure_detail(
+                "run deadline exhausted; durable envelope retained",
                 cfg.name,
                 cursor_value,
             )
+            _log_stop("run_deadline_pending", cfg.name, cursor_value)
+            break
+        except ReceiptLookupFatalError:
+            had_failure = True
+            stop_network = True
+            error_detail = _failure_detail(
+                "receipt lookup rejected; durable envelope retained",
+                cfg.name,
+                cursor_value,
+            )
+            break
+        except (ReceiptIntegrityError, pending.PendingIntegrityError) as exc:
+            _trip_failure_latch(config, "receipt_integrity_conflict", run_id)
+            had_failure = True
+            global_stop = True
+            error_detail = (
+                str(exc)
+                if "cursor unchanged" in str(exc)
+                else f"receipt integrity conflict; table={cfg.name}: {exc}"
+            )
+            break
         except BackpressureError:
             had_failure = True
-            error_detail = _failure_detail("server backpressure", cfg.name, cursor_value)
+            error_detail = _failure_detail(
+                "server backpressure", cfg.name, cursor_value
+            )
             _log_stop("backpressure", cfg.name, cursor_value)
             break
         except RetriableError:
@@ -262,6 +448,11 @@ def _run_once(
             break
         except FatalBatchError as exc:
             had_failure = True
+            if exc.status_code in {200, 409}:
+                _trip_failure_latch(config, "batch_fatal_conflict", run_id)
+                global_stop = True
+            else:
+                stop_network = True
             error_detail = _failure_detail(
                 f"HTTP/ACK failure ({exc.status_code})",
                 cfg.name,
@@ -269,65 +460,9 @@ def _run_once(
                 exc.accepted_cursor,
             )
             _log_stop(
-                "http_or_ack_failure",
-                cfg.name,
-                cursor_value,
-                exc.accepted_cursor,
+                "http_or_ack_failure", cfg.name, cursor_value, exc.accepted_cursor
             )
             break
-
-        accepted_value = _accepted_value(response.accepted_cursor, cfg.strategy)
-        if config.strict_first_sync and (
-            response.status.value != "accepted" or response.rejected
-        ):
-            had_failure = True
-            error_detail = _failure_detail(
-                f"strict sync {response.status.value} ACK",
-                cfg.name,
-                cursor_value,
-                accepted_value,
-            )
-            _log_stop(
-                f"strict_{response.status.value}_ack",
-                cfg.name,
-                cursor_value,
-                accepted_value,
-            )
-            break
-        if config.strict_first_sync:
-            logger.info(
-                "strict sync ACK accepted table=%s local_cursor=%s "
-                "server_accepted_cursor=%s rejected=0",
-                cfg.name,
-                cursor_value,
-                accepted_value,
-            )
-        next_tables_synced = tables_synced + 1
-        next_total_sent = total_sent + response.accepted
-        next_total_rejected = total_rejected + len(response.rejected)
-        deadline_context["pending_ack"] = {
-            "cfg": cfg,
-            "accepted_value": accepted_value,
-            "tables_synced": next_tables_synced,
-            "total_sent": next_total_sent,
-            "total_rejected": next_total_rejected,
-        }
-        if accepted_value is not None:
-            cursors.advance_cursor(
-                conn,
-                cfg.name,
-                cfg.strategy,
-                accepted_value,
-                response.accepted,
-                _now_iso(),
-            )
-        tables_synced = next_tables_synced
-        total_sent = next_total_sent
-        total_rejected = next_total_rejected
-        deadline_context["tables_synced"] = tables_synced
-        deadline_context["total_sent"] = total_sent
-        deadline_context["total_rejected"] = total_rejected
-        deadline_context.pop("pending_ack", None)
 
     if had_failure:
         exit_code = EXIT_FAILED if tables_synced == 0 else EXIT_PARTIAL
@@ -367,11 +502,12 @@ def run_once(config: Config, client: SyncClient, conn: sqlite3.Connection) -> in
         total_sent = _context_int(deadline_context, "total_sent")
         total_rejected = _context_int(deadline_context, "total_rejected")
         logger.error("sync run deadline exhausted before completion run_id=%s", run_id)
-        _trip_failure_latch(
-            config,
-            "run_deadline_ambiguous",
-            run_id if isinstance(run_id, str) else None,
-        )
+        try:
+            pending_count = conn.execute(
+                "SELECT COUNT(*) FROM sync_pending_batches"
+            ).fetchone()[0]
+        except sqlite3.OperationalError:
+            pending_count = 0
         if isinstance(run_id, str):
             status = "partial" if tables_synced else "failed"
             exit_code = EXIT_PARTIAL if tables_synced else EXIT_FAILED
@@ -384,7 +520,11 @@ def run_once(config: Config, client: SyncClient, conn: sqlite3.Connection) -> in
                 total_sent,
                 total_rejected,
                 exit_code,
-                "run deadline exhausted before worker completion; automatic replay latched",
+                (
+                    "run deadline exhausted; durable pending envelope retained"
+                    if pending_count
+                    else "run deadline exhausted before any pending network operation"
+                ),
             )
             return exit_code
         return EXIT_FAILED
@@ -393,6 +533,12 @@ def run_once(config: Config, client: SyncClient, conn: sqlite3.Connection) -> in
 def main() -> int:
     config = load_config()
     _verify_runtime_root(config)
+    if config.sync_failure_latch_path and Path(config.sync_failure_latch_path).exists():
+        logger.error(
+            "sync integrity latch exists; manual reconciliation required path=%s",
+            config.sync_failure_latch_path,
+        )
+        return EXIT_FAILED
     conn = sqlite3.connect(config.edge_db_path)
     client = SyncClient(config)
     try:
