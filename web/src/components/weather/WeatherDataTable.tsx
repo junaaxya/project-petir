@@ -159,7 +159,7 @@ export function WeatherDataTable({ series, loading, rawLimited = false }: Weathe
       }
       setPage(1);
     },
-    [sortKey],
+    [setPage, sortKey],
   );
 
   const sorted = useMemo(() => {
