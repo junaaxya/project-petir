@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from copy import deepcopy
 from dataclasses import replace
 
 import httpx
 import pytest
+from petir_contracts import SyncBatchEnvelope
 from sync_worker.client import (
     DeadlineExceededError,
     FatalBatchError,
@@ -40,8 +43,10 @@ def _envelope() -> dict:
         "table": "system_events",
         "cursor": {"strategy": "append", "last_edge_id": 10},
         "rows": [{"edge_id": 11, "created_at_utc": "2026-01-01T00:00:00Z"}],
-        "sequence": 1,
-        "started_at_utc": "2026-01-01T00:00:00Z",
+        "run": {
+            "sequence": 1,
+            "started_at_utc": "2026-01-01T00:00:00Z",
+        },
     }
 
 
@@ -62,6 +67,13 @@ def _client_for(payload: dict) -> SyncClient:
         lambda request: httpx.Response(200, json=payload, request=request)
     )
     return SyncClient(_config(), httpx.Client(transport=transport))
+
+
+def _server_request_digest(envelope: dict) -> str:
+    canonical = SyncBatchEnvelope.model_validate(envelope).model_dump(mode="json")
+    return hashlib.sha256(
+        json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
 def test_post_batch_accepts_matching_ack():
@@ -121,12 +133,7 @@ def test_reconcile_ambiguous_batch_retries_read_only_receipt_then_accepts():
             return httpx.Response(404, request=request)
         body = _ack()
         body["db_epoch"] = _envelope()["db_epoch"]
-        import hashlib
-        import json
-
-        body["request_digest"] = hashlib.sha256(
-            json.dumps(_envelope(), sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
+        body["request_digest"] = _server_request_digest(_envelope())
         return httpx.Response(200, json=body, request=request)
 
     config = replace(_config(), max_retries=1, backoff_base_s=0, backoff_cap_s=0)
@@ -137,6 +144,24 @@ def test_reconcile_ambiguous_batch_retries_read_only_receipt_then_accepts():
         client.close()
     assert attempts == 2
     assert response.accepted == 1
+
+
+def test_receipt_digest_uses_contract_normalization_not_raw_json():
+    envelope = _envelope()
+    raw_digest = hashlib.sha256(
+        json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    canonical_digest = _server_request_digest(envelope)
+    assert raw_digest != canonical_digest
+
+    body = _ack()
+    body["db_epoch"] = envelope["db_epoch"]
+    body["request_digest"] = canonical_digest
+    client = _client_for(body)
+    try:
+        assert client.reconcile_ambiguous_batch(envelope).accepted == 1
+    finally:
+        client.close()
 
 
 def test_reconcile_does_not_treat_auth_failure_as_a_retryable_missing_receipt():
