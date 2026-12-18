@@ -143,4 +143,4 @@ jobs:
           grep -Fq 'data-petir-site-id="nelayan-sungailiat"' /tmp/petir2-home.html
           grep -Fq 'data-petir-station-version="2.0"' /tmp/petir2-home.html
           grep -Fq '>Nelayan Sungailiat<' /tmp/petir2-home.html
-          python -c "import re; s=open('/tmp/petir2-home.html').read(); assert 'Stasiun 2.0' in re.sub(r'<[^>]*>', '', s)"
+          python -c "import re; s=open('/tmp/petir2-home.html').read(); assert 'Nelayan Sungailiat · 2.0' in re.sub(r'<[^>]*>', '', s)"
